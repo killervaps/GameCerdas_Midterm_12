@@ -241,21 +241,44 @@ public static class MathGateAITools
         SerializedObject so = new SerializedObject(spawner);
         SerializedProperty list = so.FindProperty("rolePrefabs");
 
+        EnemyHealth health = prefab.GetComponent<EnemyHealth>();
+
+        if (health == null)
+        {
+            Debug.LogError("MathGate: " + prefab.name + " tidak punya EnemyHealth di root, tidak bisa didaftarkan.", prefab);
+            return;
+        }
+
+        SerializedProperty target = null;
+
         for (int i = 0; i < list.arraySize; i++)
         {
             SerializedProperty entry = list.GetArrayElementAtIndex(i);
 
-            if (entry.FindPropertyRelative("role").enumValueIndex == (int)EnemyRole.Support)
+            if (entry.FindPropertyRelative("role").enumValueIndex != (int)EnemyRole.Support)
+                continue;
+
+            SerializedProperty existing = entry.FindPropertyRelative("prefab");
+
+            // Entri Support yang sudah terisi dibiarkan. Entri kosong (mis. ditambah manual) diisi.
+            if (existing.objectReferenceValue != null)
             {
-                Debug.Log("MathGate: EnemySpawner sudah punya entri Support.", spawner);
+                Debug.Log("MathGate: EnemySpawner sudah punya entri Support (" + existing.objectReferenceValue.name + ").", spawner);
                 return;
             }
+
+            target = entry;
+            break;
         }
 
-        list.arraySize++;
-        SerializedProperty added = list.GetArrayElementAtIndex(list.arraySize - 1);
-        added.FindPropertyRelative("role").enumValueIndex = (int)EnemyRole.Support;
-        added.FindPropertyRelative("prefab").objectReferenceValue = prefab.GetComponent<EnemyHealth>();
+        if (target == null)
+        {
+            list.arraySize++;
+            target = list.GetArrayElementAtIndex(list.arraySize - 1);
+            target.FindPropertyRelative("role").enumValueIndex = (int)EnemyRole.Support;
+        }
+
+        target.FindPropertyRelative("prefab").objectReferenceValue = health;
         so.ApplyModifiedProperties();
 
         UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(spawner.gameObject.scene);

@@ -34,6 +34,10 @@ public static class MathGateAnimationTools
     private const string Magic2HClip = "Standing 2H Magic Area Attack 01";
     private const string HitClip = "GettingHit";
     private const string DeathClip = "Death";
+    private const string HealClip = "Magic Heal";
+    // Event heal Support dipasang di titik ini (0-1 dari durasi klip) jika klip belum punya event itu.
+    private const string HealReleaseEvent = "OnHealRelease";
+    private const float HealReleaseTime = 0.55f;
 
     // Animasi yang diulang. Sisanya sekali jalan.
     private static readonly HashSet<string> LoopingClips = new HashSet<string>
@@ -51,6 +55,8 @@ public static class MathGateAnimationTools
         // Karakter lambat (Guardian) memakai set jalan di kecepatan penuh supaya kaki tidak terlihat meluncur.
         public bool walkOnly;
         public bool lookAround = true;
+        // Support: trigger Heal dan state Heal di layer Action.
+        public bool healAction;
     }
 
     // ---------- 1. Import ----------
@@ -62,10 +68,19 @@ public static class MathGateAnimationTools
 
         foreach (string path in Directory.GetFiles(AnimationFolder, "*.fbx"))
         {
-            string assetPath = path.Replace('\\', '/');
+            if (ConfigureClipImport(path.Replace('\\', '/')))
+                fixedCount++;
+        }
 
+        Debug.Log("MathGate: " + fixedCount + " FBX animasi diatur (Humanoid, loop, root bake into pose).");
+    }
+
+    // Satu FBX animasi: rig Humanoid, loop sesuai jenis klip, root bake into pose, dan event OnHealRelease di Magic Heal.
+    private static bool ConfigureClipImport(string assetPath)
+    {
+        {
             if (!(AssetImporter.GetAtPath(assetPath) is ModelImporter importer))
-                continue;
+                return false;
 
             string clipName = Path.GetFileNameWithoutExtension(assetPath);
 
@@ -103,15 +118,71 @@ public static class MathGateAnimationTools
                 clips[i].keepOriginalPositionXZ = !loop;
                 clips[i].keepOriginalPositionY = !loop;
                 clips[i].heightFromFeet = loop;
+
+                if (clipName == HealClip)
+                    clips[i].events = WithHealReleaseEvent(clips[i].events);
             }
 
             importer.clipAnimations = clips;
             importer.SaveAndReimport();
 
-            fixedCount++;
+            return true;
+        }
+    }
+
+    // Event yang sudah ada (mis. digeser manual di tab Animation) dipertahankan.
+    private static AnimationEvent[] WithHealReleaseEvent(AnimationEvent[] events)
+    {
+        if (events != null)
+        {
+            foreach (AnimationEvent existing in events)
+            {
+                if (existing.functionName == HealReleaseEvent)
+                    return events;
+            }
         }
 
-        Debug.Log("MathGate: " + fixedCount + " FBX animasi diatur (Humanoid, loop, root bake into pose).");
+        List<AnimationEvent> list = events != null ? new List<AnimationEvent>(events) : new List<AnimationEvent>();
+        list.Add(new AnimationEvent { functionName = HealReleaseEvent, time = HealReleaseTime });
+        return list.ToArray();
+    }
+
+    // ---------- Support ----------
+
+    // Import Magic Heal + Animator Controller Enemy_Support (struktur Shooter + state Heal). Controller yang sudah ada
+    // ditimpa hanya setelah konfirmasi.
+    [MenuItem("MathGate/Create/Animator Controller Support (Magic Heal + Enemy_Support)")]
+    public static void CreateSupportController()
+    {
+        BuildSupportController(true);
+    }
+
+    // Dipakai juga oleh menu Setup Support Model. askOverwrite false = controller yang sudah ada dibiarkan.
+    public static RuntimeAnimatorController BuildSupportController(bool askOverwrite)
+    {
+        string clipPath = AnimationFolder + "/" + HealClip + ".fbx";
+
+        if (File.Exists(clipPath))
+            ConfigureClipImport(clipPath);
+        else
+            Debug.LogWarning("MathGate: " + clipPath + " tidak ditemukan. State Heal dibuat tanpa klip.");
+
+        string path = ControllerPath("Enemy_Support");
+
+        if (File.Exists(path))
+        {
+            if (!askOverwrite || !EditorUtility.DisplayDialog("MathGate", path + " sudah ada. Timpa? Perubahan manual di controller itu akan hilang.", "Timpa", "Batal"))
+                return AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(path);
+        }
+
+        if (!AssetDatabase.IsValidFolder(ControllerFolder))
+            AssetDatabase.CreateFolder(AnimationFolder, "Controllers");
+
+        BuildController(new ControllerSpec { fileName = "Enemy_Support", attackClip = Magic1HClip, healAction = true }, GetOrCreateUpperBodyMask());
+        AssetDatabase.SaveAssets();
+
+        Debug.Log("MathGate: " + path + " dibuat (locomotion, Attack, Heal, Hit, Death).");
+        return AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(path);
     }
 
     // ---------- 2. Controller ----------
@@ -172,6 +243,9 @@ public static class MathGateAnimationTools
         controller.AddParameter(AnimParams.IsDead, AnimatorControllerParameterType.Bool);
         controller.AddParameter(AnimParams.Attack, AnimatorControllerParameterType.Trigger);
         controller.AddParameter(AnimParams.Hit, AnimatorControllerParameterType.Trigger);
+
+        if (spec.healAction)
+            controller.AddParameter(AnimParams.Heal, AnimatorControllerParameterType.Trigger);
 
         if (spec.playerActions)
         {
@@ -275,6 +349,9 @@ public static class MathGateAnimationTools
         {
             AddActionState(actionMachine, empty, "Attack", spec.attackClip, AnimParams.Attack);
         }
+
+        if (spec.healAction)
+            AddActionState(actionMachine, empty, "Heal", HealClip, AnimParams.Heal);
 
         AddActionState(actionMachine, empty, "Hit", HitClip, AnimParams.Hit);
 

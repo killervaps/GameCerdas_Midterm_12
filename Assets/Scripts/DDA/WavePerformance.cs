@@ -23,6 +23,8 @@ public struct WavePerformance
     // Berapa kali HP turun melewati batas hampir mati.
     public int nearDeathCount;
     public bool died;
+    // Heal Support yang berhasil diterapkan ke musuh selama ronde ini (untuk laporan, tidak masuk skor).
+    public int supportHeals;
 
     // Hasil hitung, 0 sampai 1.
     public float hpScore;

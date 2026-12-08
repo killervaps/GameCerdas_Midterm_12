@@ -22,6 +22,8 @@ public static class AnimParams
     public const string Hit = "Hit";
     public const string Cast = "Cast";
     public const string Burst = "Burst";
+    // Cast heal Support.
+    public const string Heal = "Heal";
 
     public static readonly int ForwardHash = Animator.StringToHash(Forward);
     public static readonly int SpeedHash = Animator.StringToHash(Speed);
@@ -34,6 +36,7 @@ public static class AnimParams
     public static readonly int HitHash = Animator.StringToHash(Hit);
     public static readonly int CastHash = Animator.StringToHash(Cast);
     public static readonly int BurstHash = Animator.StringToHash(Burst);
+    public static readonly int HealHash = Animator.StringToHash(Heal);
 
     public const int SpecialNone = 0;
     public const int SpecialWindup = 1;

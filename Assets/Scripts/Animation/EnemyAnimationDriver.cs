@@ -114,6 +114,26 @@ public class EnemyAnimationDriver : MonoBehaviour
         }
     }
 
+    // Trigger aksi khusus brain (mis. Heal milik Support). Diabaikan jika Animator tidak punya parameter itu.
+    public void PlayTrigger(int hash)
+    {
+        if (animator == null || controller.Health.IsDead || !HasParameter(hash))
+            return;
+
+        animator.SetTrigger(hash);
+    }
+
+    private bool HasParameter(int hash)
+    {
+        foreach (AnimatorControllerParameter parameter in animator.parameters)
+        {
+            if (parameter.nameHash == hash)
+                return true;
+        }
+
+        return false;
+    }
+
     private void HandleAttack()
     {
         if (animator != null && !controller.Health.IsDead)

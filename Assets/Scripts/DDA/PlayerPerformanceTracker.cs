@@ -52,6 +52,8 @@ public class PlayerPerformanceTracker : MonoBehaviour
         if (battle != null)
             battle.EnemyDied += HandleEnemyDied;
 
+        SupportBrain.AnyHealLanded += HandleSupportHeal;
+
         if (playerHealth != null)
         {
             playerHealth.Damaged += HandleDamaged;
@@ -74,6 +76,8 @@ public class PlayerPerformanceTracker : MonoBehaviour
 
         if (battle != null)
             battle.EnemyDied -= HandleEnemyDied;
+
+        SupportBrain.AnyHealLanded -= HandleSupportHeal;
 
         if (playerHealth != null)
         {
@@ -140,6 +144,12 @@ public class PlayerPerformanceTracker : MonoBehaviour
     {
         if (Recording && runManager != null && runManager.State == RunState.Battle)
             current.healEvents++;
+    }
+
+    private void HandleSupportHeal(SupportBrain support, EnemyController target, float amount)
+    {
+        if (Recording)
+            current.supportHeals++;
     }
 
     private void HandleEnemyDied(EnemyHealth enemy)

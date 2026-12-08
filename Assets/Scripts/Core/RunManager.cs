@@ -632,15 +632,24 @@ public class RunManager : MonoBehaviour
 
         EnemyRoundProfile profile = CurrentProfile;
 
-        // Classic3: Support mulai ronde Support From Round. Tanpa prefab Support di spawner, role ini dilewati.
-        if (profile != null && !IsEndless && CurrentRound >= supportFromRound && supportMaxPerRound > 0 && spawner.HasPrefab(EnemyRole.Support))
+        // Support mulai ronde Support From Round. Tanpa prefab Support di Role Prefabs EnemySpawner, role ini dilewati
+        // dengan peringatan di Console.
+        bool supportDue = profile != null && (IsEndless ? endlessWaves.supportFrom : supportFromRound) <= CurrentRound;
+        bool supportReady = spawner.HasPrefab(EnemyRole.Support);
+
+        if (supportDue && !supportReady)
+            Debug.LogWarning("RunManager: ronde " + CurrentRound + " seharusnya berisi Support, tapi Role Prefabs EnemySpawner belum punya prefab Support. " +
+                             "Jalankan MathGate > Create > Support Enemy (prefab + spawner, scene terbuka), lalu simpan scene.", spawner);
+
+        // Classic3: Support disisipkan ke profil ronde.
+        if (supportDue && supportReady && !IsEndless && supportMaxPerRound > 0)
         {
             int min = CurrentRound == supportFromRound ? 1 : 0;
             profile = profile.WithRole(new EnemySpawnEntry(EnemyRole.Support, supportWeight, min, supportMaxPerRound));
         }
 
         // Endless: profil sudah berisi Support. Tanpa prefab, entri Support dibuang supaya jumlah musuh tidak berkurang diam-diam.
-        if (profile != null && IsEndless && !spawner.HasPrefab(EnemyRole.Support))
+        if (profile != null && IsEndless && !supportReady)
             profile = profile.WithoutRole(EnemyRole.Support);
 
         // Pengali Mode Dungeon dan faktor DDA digabung lalu dibulatkan sekali, supaya pembulatan tidak bertumpuk.

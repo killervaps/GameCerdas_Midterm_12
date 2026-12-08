@@ -23,7 +23,7 @@ MonoBehaviour:
   visionRange: 14
   visionAngle: 160
   proximityRadius: 2
-  eyeHeight: 1.8
+  eyeHeight: 1.62
   memoryDuration: 8
   damage: 4
   attackCooldown: 2.2
