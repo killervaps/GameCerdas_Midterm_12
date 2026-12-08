@@ -16,6 +16,8 @@ public class ResultScreen : UIScreen
     private TextMeshProUGUI scoreValue;
     private TextMeshProUGUI lostValue;
     private TextMeshProUGUI recordValue;
+    private TextMeshProUGUI coinValue;
+    private TextMeshProUGUI coinCaption;
     private TextMeshProUGUI recordCaption;
     private Image recordBadge;
     private TextMeshProUGUI recordBadgeLabel;
@@ -68,6 +70,7 @@ public class ResultScreen : UIScreen
         scoreValue = SummaryTile(scores, "Skor aman", out _);
         lostValue = SummaryTile(scores, "Skor hilang", out _);
         recordValue = SummaryTile(scores, "Rekor", out recordCaption);
+        coinValue = SummaryTile(scores, "Koin", out coinCaption);
 
         scoresRow = scores.gameObject;
 
@@ -177,6 +180,9 @@ public class ResultScreen : UIScreen
             lostValue.text = aura.Lost > 0 ? "-" + aura.Lost.ToString("N0") : "0";
             lostValue.color = aura.Lost > 0 ? UIKit.TradeOff : UIKit.Text;
             recordValue.text = aura.BestScore.ToString("N0");
+            coinValue.text = "+" + aura.CoinsEarned.ToString("N0");
+            coinValue.color = aura.CoinsEarned > 0 ? UIKit.Accent : UIKit.Text;
+            coinCaption.text = "Koin (total " + CurrencyWallet.Balance.ToString("N0") + ")";
             recordCaption.text = "Rekor " + aura.RecordLabel() + ", wave " + aura.BestWave;
             recordBadgeLabel.text = aura.IsNewRecord && aura.IsNewWaveRecord ? "Rekor baru! Skor dan wave"
                 : aura.IsNewRecord ? "Rekor baru!" : "Rekor wave baru!";

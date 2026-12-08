@@ -66,7 +66,8 @@ public class RoleCost
         {
             new RoleCost(EnemyRole.Charger, 2),
             new RoleCost(EnemyRole.Shooter, 2),
-            new RoleCost(EnemyRole.Guardian, 3)
+            new RoleCost(EnemyRole.Guardian, 3),
+            new RoleCost(EnemyRole.Support, 2)
         };
     }
 }
@@ -140,6 +141,51 @@ public class EnemyRoundProfile
                 : new EnemySpawnEntry(source.role, source.weight, source.min, source.max > 0 ? Mathf.CeilToInt(source.max * multiplier) : 0);
         }
 
+        return copy;
+    }
+
+    // Salinan dengan satu role tambahan. Role yang sudah ada di profil tidak ditambah lagi.
+    public EnemyRoundProfile WithRole(EnemySpawnEntry extra)
+    {
+        if (roles != null)
+        {
+            foreach (EnemySpawnEntry entry in roles)
+            {
+                if (entry != null && entry.role == extra.role)
+                    return this;
+            }
+        }
+
+        EnemyRoundProfile copy = (EnemyRoundProfile)MemberwiseClone();
+        int count = roles != null ? roles.Length : 0;
+        copy.roles = new EnemySpawnEntry[count + 1];
+
+        for (int i = 0; i < count; i++)
+            copy.roles[i] = roles[i];
+
+        copy.roles[count] = extra;
+        return copy;
+    }
+
+    // Salinan tanpa satu role. Dipakai jika prefab role itu belum ada di scene.
+    public EnemyRoundProfile WithoutRole(EnemyRole role)
+    {
+        if (roles == null)
+            return this;
+
+        List<EnemySpawnEntry> kept = new List<EnemySpawnEntry>();
+
+        foreach (EnemySpawnEntry entry in roles)
+        {
+            if (entry != null && entry.role != role)
+                kept.Add(entry);
+        }
+
+        if (kept.Count == roles.Length)
+            return this;
+
+        EnemyRoundProfile copy = (EnemyRoundProfile)MemberwiseClone();
+        copy.roles = kept.ToArray();
         return copy;
     }
 

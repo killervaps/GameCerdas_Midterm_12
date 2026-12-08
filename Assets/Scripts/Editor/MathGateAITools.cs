@@ -9,7 +9,7 @@ public static class MathGateAITools
     private const string RoleFolder = "Assets/Data/Roles";
     private const string EnemyPrefabFolder = "Assets/Prefabs/Enemies";
 
-    [MenuItem("MathGate/Create/Enemy Role Data (3)")]
+    [MenuItem("MathGate/Create/Enemy Role Data (4)")]
     public static void CreateRoleData()
     {
         EnsureFolder(RoleFolder);
@@ -20,6 +20,8 @@ public static class MathGateAITools
         created += CreateRole(EnemyRole.Charger, 60f, 4.5f, 14f, 120f, 15f, 2.5f, 2f);
         created += CreateRole(EnemyRole.Shooter, 40f, 3.5f, 16f, 140f, 8f, 1.5f, 2f);
         created += CreateRole(EnemyRole.Guardian, 150f, 2.5f, 10f, 360f, 20f, 2f, 2f);
+        // Support: HP rendah, tembakan lemah (damage 4, jeda 2,2 s), pandangan lebar untuk mengawasi rekan.
+        created += CreateRole(EnemyRole.Support, 60f, 3.8f, 14f, 160f, 4f, 2.2f, 2f);
 
         AssetDatabase.SaveAssets();
 
@@ -121,6 +123,7 @@ public static class MathGateAITools
     {
         System.Type wanted = role == EnemyRole.Shooter ? typeof(ShooterBrain)
             : role == EnemyRole.Guardian ? typeof(GuardianBrain)
+            : role == EnemyRole.Support ? typeof(SupportBrain)
             : typeof(ChargerBrain);
 
         foreach (EnemyBrain brain in root.GetComponents<EnemyBrain>())
@@ -162,6 +165,101 @@ public static class MathGateAITools
         AssetDatabase.SaveAssets();
 
         Debug.Log("MathGate: " + upgraded + " prefab dummy diperbarui dengan komponen AI.");
+    }
+
+    // Musuh Support versi MVP: capsule berwarna ungu dengan komponen AI lengkap dan SupportBrain.
+    //   1. Role Data Support di Assets/Data/Roles (dibuat jika belum ada)
+    //   2. prefab Assets/Prefabs/Enemies/Support.prefab (dibuat jika belum ada)
+    //   3. didaftarkan ke Role Prefabs EnemySpawner di scene yang terbuka (jika belum ada entri Support)
+    // Aman dijalankan ulang. Simpan scene setelahnya.
+    [MenuItem("MathGate/Create/Support Enemy (prefab + spawner, scene terbuka)")]
+    public static void CreateSupportEnemy()
+    {
+        int layer = LayerMask.NameToLayer(GameLayers.Enemy);
+
+        if (layer < 0)
+        {
+            Debug.LogError("MathGate: layer Enemy belum ada. Jalankan MathGate > Setup > 1 dulu.");
+            return;
+        }
+
+        CreateRoleData();
+        EnsureFolder(EnemyPrefabFolder);
+
+        string path = EnemyPrefabFolder + "/Support.prefab";
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+
+        if (prefab == null)
+        {
+            GameObject root = new GameObject("Support");
+            root.layer = layer;
+
+            // Pivot di kaki seperti musuh lain, capsule visual setinggi 2 m di atasnya.
+            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            body.name = "Body";
+            body.layer = layer;
+            body.transform.SetParent(root.transform, false);
+            body.transform.localPosition = Vector3.up;
+            Object.DestroyImmediate(body.GetComponent<Collider>());
+
+            CapsuleCollider capsule = root.AddComponent<CapsuleCollider>();
+            capsule.center = Vector3.up;
+            capsule.height = 2f;
+            capsule.radius = 0.5f;
+
+            EnemyHealth health = root.AddComponent<EnemyHealth>();
+            health.SetMaxHealth(60f);
+
+            root.AddComponent<SupportBrain>();
+            ApplyComponents(root, EnemyRole.Support, false);
+
+            RendererTint tint = root.GetComponent<RendererTint>();
+
+            if (tint != null)
+                tint.SetColor(RoleColors.Support);
+
+            prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+            Object.DestroyImmediate(root);
+
+            Debug.Log("MathGate: prefab Support dibuat di " + path, prefab);
+        }
+
+        RegisterInSpawner(prefab);
+        AssetDatabase.SaveAssets();
+    }
+
+    private static void RegisterInSpawner(GameObject prefab)
+    {
+        EnemySpawner spawner = Object.FindAnyObjectByType<EnemySpawner>(FindObjectsInactive.Include);
+
+        if (spawner == null)
+        {
+            Debug.LogWarning("MathGate: EnemySpawner tidak ada di scene yang terbuka, prefab Support belum didaftarkan.");
+            return;
+        }
+
+        SerializedObject so = new SerializedObject(spawner);
+        SerializedProperty list = so.FindProperty("rolePrefabs");
+
+        for (int i = 0; i < list.arraySize; i++)
+        {
+            SerializedProperty entry = list.GetArrayElementAtIndex(i);
+
+            if (entry.FindPropertyRelative("role").enumValueIndex == (int)EnemyRole.Support)
+            {
+                Debug.Log("MathGate: EnemySpawner sudah punya entri Support.", spawner);
+                return;
+            }
+        }
+
+        list.arraySize++;
+        SerializedProperty added = list.GetArrayElementAtIndex(list.arraySize - 1);
+        added.FindPropertyRelative("role").enumValueIndex = (int)EnemyRole.Support;
+        added.FindPropertyRelative("prefab").objectReferenceValue = prefab.GetComponent<EnemyHealth>();
+        so.ApplyModifiedProperties();
+
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(spawner.gameObject.scene);
+        Debug.Log("MathGate: Support didaftarkan ke EnemySpawner. Simpan scene (Ctrl+S).", spawner);
     }
 
     private static bool SetupSceneObject(GameObject go)
@@ -255,7 +353,7 @@ public static class MathGateAITools
 
         string lower = go.name.ToLowerInvariant();
 
-        foreach (EnemyRole candidate in new[] { EnemyRole.Charger, EnemyRole.Shooter, EnemyRole.Guardian })
+        foreach (EnemyRole candidate in new[] { EnemyRole.Charger, EnemyRole.Shooter, EnemyRole.Guardian, EnemyRole.Support })
         {
             if (lower.Contains(candidate.ToString().ToLowerInvariant()))
             {
@@ -267,7 +365,7 @@ public static class MathGateAITools
         role = EnemyRole.Charger;
 
         Debug.LogWarning(
-            "MathGate: role untuk " + go.name + " tidak dikenali. Beri nama yang mengandung Charger, Shooter, atau Guardian.",
+            "MathGate: role untuk " + go.name + " tidak dikenali. Beri nama yang mengandung Charger, Shooter, Guardian, atau Support.",
             go
         );
 

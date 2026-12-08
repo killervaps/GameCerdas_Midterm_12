@@ -4,7 +4,7 @@ using UnityEngine;
 // Profil komposisi musuh per wave untuk run Endless. Classic 3 ronde tetap memakai profil buatan tangan di RunManager.
 //   Jumlah dasar  round(Base Start + Linear Growth x (wave - 1)) sampai Linear Until, lalu x Late Growth per wave.
 //   Role          Charger sejak wave 1, Shooter sejak Shooter From, Guardian sejak Guardian From
-//                 (maks Guardian Max, maks Guardian Max Late sejak Guardian Late From).
+//                 (maks Guardian Max, maks Guardian Max Late sejak Guardian Late From), Support sejak Support From.
 //   Boss wave     tiap Boss Every wave. Objective selalu Exterminate, minimal satu Guardian supaya Boss Room terisi,
 //                 musuh di titik Boss Room lebih kuat, dan skor wave itu dikali.
 //   Batas         setelah dikali pengali Mode Dungeon dan faktor DDA (di RunManager), jumlah musuh dibatasi
@@ -24,9 +24,15 @@ public class WaveGenerator
     [Min(0)] public int guardianMax = 1;
     [Min(1)] public int guardianLateFrom = 9;
     [Min(0)] public int guardianMaxLate = 2;
+    // Support sejak wave ini (maks Support Max, maks Support Max Late sejak Guardian Late From).
+    // Di wave pertama kemunculannya minimal satu Support, supaya pemain langsung mengenalnya.
+    [Min(1)] public int supportFrom = 2;
+    [Min(0)] public int supportMax = 1;
+    [Min(0)] public int supportMaxLate = 2;
     [Min(0)] public int chargerWeight = 3;
     [Min(0)] public int shooterWeight = 2;
     [Min(0)] public int guardianWeight = 1;
+    [Min(0)] public int supportWeight = 1;
 
     [Header("Batas")]
     [Min(1)] public int maxEnemiesPerWave = 12;
@@ -65,8 +71,10 @@ public class WaveGenerator
         EnemySpawnEntry charger = new EnemySpawnEntry(EnemyRole.Charger, chargerWeight, 1, count);
         EnemySpawnEntry shooter = new EnemySpawnEntry(EnemyRole.Shooter, shooterWeight, 0, wave >= shooterFrom ? count : 0);
         EnemySpawnEntry guardian = new EnemySpawnEntry(EnemyRole.Guardian, guardianWeight, boss && guardians > 0 ? 1 : 0, guardians);
+        int supports = wave >= supportFrom ? (wave >= guardianLateFrom ? supportMaxLate : supportMax) : 0;
+        EnemySpawnEntry support = new EnemySpawnEntry(EnemyRole.Support, supportWeight, wave == supportFrom && supports > 0 ? 1 : 0, supports);
 
-        return new EnemyRoundProfile((boss ? "Boss Wave " : "Wave ") + wave, count, count, charger, shooter, guardian);
+        return new EnemyRoundProfile((boss ? "Boss Wave " : "Wave ") + wave, count, count, charger, shooter, guardian, support);
     }
 
     // Kelebihan jumlah musuh dijadikan pengali stat. Profil diubah langsung, jadi kirim salinan (Scaled).

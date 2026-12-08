@@ -51,6 +51,9 @@ public class EnemyHealth : MonoBehaviour, IDamageable
 
     public event Action<EnemyHealth> Died;
 
+    // Jumlah HP yang benar-benar dipulihkan (sudah dibatasi MaxHP).
+    public event Action<float> Healed;
+
     private void Awake()
     {
         bodyCollider = GetComponentInChildren<Collider>();
@@ -119,6 +122,22 @@ public class EnemyHealth : MonoBehaviour, IDamageable
             Die();
 
         return finalDamage;
+    }
+
+    // Dipakai Support. Musuh yang sudah mati tidak bisa dipulihkan.
+    public float Heal(float amount)
+    {
+        if (IsDead || amount <= 0f)
+            return 0f;
+
+        float before = CurrentHealth;
+        CurrentHealth = Mathf.Min(maxHealth, CurrentHealth + amount);
+        float healed = CurrentHealth - before;
+
+        if (healed > 0f)
+            Healed?.Invoke(healed);
+
+        return healed;
     }
 
     private void Die()

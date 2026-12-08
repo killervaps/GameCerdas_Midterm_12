@@ -41,6 +41,6 @@ MonoBehaviour:
   tokensHigh: 3
   lowThreshold: 0.9
   highThreshold: 1.1
-  waypointDelayAtMin: 2
-  waypointDelayAtMax: 10
-  waypointDelayOff: 5
+  waypointDelayAtMin: 1
+  waypointDelayAtMax: 3
+  waypointDelayOff: 1

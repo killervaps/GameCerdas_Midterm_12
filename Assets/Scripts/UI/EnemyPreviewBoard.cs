@@ -120,6 +120,7 @@ public class EnemyPreviewBoard : MonoBehaviour
         {
             case EnemyRole.Shooter: return "S";
             case EnemyRole.Guardian: return "G";
+            case EnemyRole.Support: return "+";
             default: return "C";
         }
     }
@@ -130,6 +131,7 @@ public class EnemyPreviewBoard : MonoBehaviour
         {
             case EnemyRole.Shooter: return "menembak dari luar jangkauan";
             case EnemyRole.Guardian: return "melindungi rekan, tahan damage";
+            case EnemyRole.Support: return "menyembuhkan rekan, tembakan lemah";
             default: return "menerjang setelah 3 ketukan";
         }
     }
