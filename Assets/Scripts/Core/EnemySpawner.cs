@@ -132,6 +132,12 @@ public class EnemySpawner : MonoBehaviour
         return roles.TryGetValue(enemy, out role);
     }
 
+    // Ada prefab untuk role ini. Role tanpa prefab (mis. Support sebelum menu setup dijalankan) tidak dimasukkan ke komposisi.
+    public bool HasPrefab(EnemyRole role)
+    {
+        return GetPrefab(role) != null;
+    }
+
     // Musuh boss: dimunculkan di titik wajib role-nya (Boss Room dungeon).
     public bool IsBoss(EnemyHealth enemy)
     {

@@ -5,6 +5,7 @@ using UnityEngine;
 //   Kill       poin per role (boss = musuh di titik Boss Room) x (1 + Wave Bonus x (wave - 1)).
 //   Objective  bonus Objective Bonus x wave setiap objective ronde selesai.
 //   Boss wave  semua poin wave itu dikali Boss Score Multiplier (WaveGenerator).
+//   Koin       saat run berakhir, skor akhir dikonversi menjadi Koin (CurrencyWallet), 1 Koin per Score Per Coin.
 //   Unbanked   skor sementara selama run. Ekstraksi (atau menang di Classic3) memindahkan semuanya ke Banked.
 //              MC mati: skor akhir = Banked + Death Keep x Unbanked, sisanya hilang.
 // Rekor disimpan saat run berakhir: skor terbaik dan wave terjauh yang dibersihkan.
@@ -21,6 +22,7 @@ public class AuraScore : MonoBehaviour
     [SerializeField, Min(0)] private int chargerPoints = 10;
     [SerializeField, Min(0)] private int shooterPoints = 12;
     [SerializeField, Min(0)] private int guardianPoints = 20;
+    [SerializeField, Min(0)] private int supportPoints = 15;
     [SerializeField, Min(0)] private int bossPoints = 50;
     // Pengali per wave: 1 + nilai ini x (wave - 1).
     [SerializeField, Min(0f)] private float waveBonus = 0.1f;
@@ -32,6 +34,10 @@ public class AuraScore : MonoBehaviour
     [Header("Kematian")]
     // Bagian skor sementara yang tetap dihitung saat MC mati.
     [SerializeField, Range(0f, 1f)] private float deathKeep = 0.5f;
+
+    [Header("Currency")]
+    // Skor akhir yang aman dikonversi menjadi Koin saat run berakhir: 1 Koin per sekian skor (dibulatkan ke bawah).
+    [SerializeField, Min(1)] private int scorePerCoin = 10;
 
     [Header("Debug")]
     [SerializeField] private bool logEvents = true;
@@ -58,6 +64,11 @@ public class AuraScore : MonoBehaviour
     public bool IsNewRecord { get; private set; }
 
     public bool IsNewWaveRecord { get; private set; }
+
+    // Koin yang didapat dari run yang baru berakhir. 0 selama run berjalan.
+    public int CoinsEarned { get; private set; }
+
+    public int ScorePerCoin => scorePerCoin;
 
     public int BestScore => PlayerPrefs.GetInt(RecordKey("score"), 0);
 
@@ -160,6 +171,7 @@ public class AuraScore : MonoBehaviour
         RunEnded = false;
         IsNewRecord = false;
         IsNewWaveRecord = false;
+        CoinsEarned = 0;
         Changed?.Invoke(0);
     }
 
@@ -189,6 +201,7 @@ public class AuraScore : MonoBehaviour
         {
             case EnemyRole.Shooter: return shooterPoints;
             case EnemyRole.Guardian: return guardianPoints;
+            case EnemyRole.Support: return supportPoints;
             default: return chargerPoints;
         }
     }
@@ -272,6 +285,11 @@ public class AuraScore : MonoBehaviour
             PlayerPrefs.SetInt(waveKey, WavesCleared);
 
         PlayerPrefs.Save();
+
+        // Satu konversi per run, dari skor akhir yang aman (sudah terpotong jika MC mati).
+        CoinsEarned = Banked / Mathf.Max(1, scorePerCoin);
+        CurrencyWallet.Add(CoinsEarned);
+        Log("+" + CoinsEarned + " Koin dari skor " + Banked + " (1 per " + scorePerCoin + "), saldo " + CurrencyWallet.Balance);
 
         Log("rekor " + RecordLabel() + ": skor " + BestScore + (IsNewRecord ? " (BARU)" : "") +
             ", wave " + BestWave + (IsNewWaveRecord ? " (BARU)" : ""));

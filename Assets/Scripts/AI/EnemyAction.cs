@@ -31,5 +31,9 @@ public enum EnemyAction
 
     // Objective bersama (Hold Zone). Charger masuk zona lalu berjaga, Shooter menekan zona dari sekitarnya.
     MoveToObjective = 17,
-    PressZone = 18
+    PressZone = 18,
+
+    // Support
+    Heal = 19,
+    FollowGroup = 20
 }

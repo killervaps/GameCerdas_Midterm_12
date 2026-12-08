@@ -12,6 +12,15 @@ public class MainMenuScreen : UIScreen
     private const float ButtonHeight = 54f;
     private const float ButtonWidth = 400f;
 
+    private Image coinStamp;
+    private TextMeshProUGUI coinLabel;
+
+    protected override void OnShow()
+    {
+        base.OnShow();
+        coinLabel.text = "Koin " + CurrencyWallet.Balance.ToString("N0");
+    }
+
     protected override void Build()
     {
         // Latar: penahan klik transparan + gradasi gelap dari kiri. Sisi kanan dibiarkan terang
@@ -81,6 +90,13 @@ public class MainMenuScreen : UIScreen
         firstSelected = play;
 
         BuildRulesCard(column);
+
+        // Saldo Koin di kanan atas, dari skor Aura setiap run.
+        coinStamp = UIKit.CreateFreeStamp("Coins", rect, "Koin 0", 26f, UIKit.Accent, 2f, out coinLabel);
+        RectTransform coinRect = coinStamp.rectTransform;
+        coinRect.anchorMin = coinRect.anchorMax = new Vector2(1f, 1f);
+        coinRect.pivot = new Vector2(1f, 1f);
+        coinRect.anchoredPosition = new Vector2(-48f, -40f);
 
         // Kredit.
         TextMeshProUGUI credit = UIKit.CreateText("Credit", rect, ui.CreditLine, 20f, UIKit.TextMuted, TextAlignmentOptions.Left);

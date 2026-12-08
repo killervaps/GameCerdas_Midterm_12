@@ -267,7 +267,8 @@ public class TutorialScreen : UIScreen
             new Page("Kenali Musuh",
                 RoleLine(EnemyRole.Charger, "Mendekat lalu menerjang setelah ancang-ancang tiga ketukan. Menghindar ke samping saat ia bersiap.") + "\n\n" +
                 RoleLine(EnemyRole.Shooter, "Menembak dari tepat di luar jangkauanmu dan kabur saat HP-nya rendah. Range tinggi membantu.") + "\n\n" +
-                RoleLine(EnemyRole.Guardian, "Menjaga area dan melindungi Shooter. Kelompok yang rapat empuk untuk Aura Burst.")),
+                RoleLine(EnemyRole.Guardian, "Menjaga area dan melindungi Shooter. Kelompok yang rapat empuk untuk Aura Burst.") + "\n\n" +
+                RoleLine(EnemyRole.Support, "Muncul mulai ronde 2. Menyembuhkan rekan yang terluka dari belakang dan menembak lemah. Habisi duluan.")),
         };
     }
 

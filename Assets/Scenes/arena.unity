@@ -29873,6 +29873,8 @@ MonoBehaviour:
     prefab: {fileID: 1171026608}
   - role: 2
     prefab: {fileID: 273725251}
+  - role: 3
+    prefab: {fileID: 339773284359523889, guid: d1282181052123644a24f4014547be19, type: 3}
   anchorChances:
   - role: 1
     chance: 1
@@ -79093,15 +79095,22 @@ MonoBehaviour:
     guardianMax: 1
     guardianLateFrom: 9
     guardianMaxLate: 2
+    supportFrom: 2
+    supportMax: 1
+    supportMaxLate: 2
     chargerWeight: 3
     shooterWeight: 2
     guardianWeight: 1
+    supportWeight: 1
     maxEnemiesPerWave: 12
     excessStatPerEnemy: 0.08
     bossEvery: 6
     bossStatMultiplier: 1.5
     bossScoreMultiplier: 2
   extractionEvery: 3
+  supportFromRound: 2
+  supportMaxPerRound: 1
+  supportWeight: 1
   rounds:
   - label: Ronde 1
     minEnemies: 2
@@ -121098,6 +121107,10 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: 91f46c7363966b340b7febd4a993cf34, type: 3}
       propertyPath: m_Layer
       value: 11
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 91f46c7363966b340b7febd4a993cf34, type: 3}
+      propertyPath: m_IsActive
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 91f46c7363966b340b7febd4a993cf34, type: 3}
       propertyPath: m_TagString

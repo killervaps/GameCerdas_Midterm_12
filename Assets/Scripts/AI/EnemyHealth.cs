@@ -16,6 +16,9 @@ public class EnemyHealth : MonoBehaviour, IDamageable
     // Musuh mana pun menerima damage, mis. untuk mendeteksi bahwa MC sedang bertarung.
     public static event Action<EnemyHealth, float> AnyDamaged;
 
+    // Musuh mana pun dipulihkan (Support). Dipakai angka hijau di DamageFeedback.
+    public static event Action<EnemyHealth, float> AnyHealed;
+
     [SerializeField] private float maxHealth = 100f;
     // Musuh boleh punya Defense, rumusnya sama dengan MC.
     [SerializeField] private float defense = 0f;
@@ -50,6 +53,9 @@ public class EnemyHealth : MonoBehaviour, IDamageable
     public event Action<float, DamageInfo> Damaged;
 
     public event Action<EnemyHealth> Died;
+
+    // Jumlah HP yang benar-benar dipulihkan (sudah dibatasi MaxHP).
+    public event Action<float> Healed;
 
     private void Awake()
     {
@@ -119,6 +125,25 @@ public class EnemyHealth : MonoBehaviour, IDamageable
             Die();
 
         return finalDamage;
+    }
+
+    // Dipakai Support. Musuh yang sudah mati tidak bisa dipulihkan.
+    public float Heal(float amount)
+    {
+        if (IsDead || amount <= 0f)
+            return 0f;
+
+        float before = CurrentHealth;
+        CurrentHealth = Mathf.Min(maxHealth, CurrentHealth + amount);
+        float healed = CurrentHealth - before;
+
+        if (healed > 0f)
+        {
+            Healed?.Invoke(healed);
+            AnyHealed?.Invoke(this, healed);
+        }
+
+        return healed;
     }
 
     private void Die()

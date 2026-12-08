@@ -77,6 +77,7 @@ public class DamageFeedback : UIScreen
         popupLayer = UIKit.Stretch(UIKit.CreateRect("Popups", rect));
 
         player = ui.Health;
+        EnemyHealth.AnyHealed += HandleEnemyHealed;
 
         if (player != null)
         {
@@ -87,6 +88,8 @@ public class DamageFeedback : UIScreen
 
     private void OnDestroy()
     {
+        EnemyHealth.AnyHealed -= HandleEnemyHealed;
+
         if (player != null)
         {
             player.Damaged -= HandlePlayerDamaged;
@@ -126,6 +129,15 @@ public class DamageFeedback : UIScreen
         float size = enemyFontSize * (big ? 1.35f : 1f);
 
         SpawnPopup(enemy.AimPoint + Vector3.up * 0.6f, FormatDamage(damage), color, size);
+    }
+
+    // Musuh yang disembuhkan Support: angka hijau "+HP" di atas kepalanya.
+    private void HandleEnemyHealed(EnemyHealth enemy, float amount)
+    {
+        if (!IsVisible || enemy == null || amount <= 0f)
+            return;
+
+        SpawnPopup(enemy.AimPoint + Vector3.up * 0.6f, "+" + FormatDamage(amount), HealColor, enemyFontSize);
     }
 
     private void HandlePlayerHealed(float amount)

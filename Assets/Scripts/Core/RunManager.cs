@@ -71,6 +71,13 @@ public class RunManager : MonoBehaviour
     // Endless: portal Ekstraksi muncul di Safezone setelah wave kelipatan ini bersih.
     [SerializeField, Min(1)] private int extractionEvery = 3;
 
+    [Header("Support (Klasik)")]
+    // Classic3: Support disisipkan ke profil ronde mulai ronde ini, minimal satu di ronde pertamanya.
+    // Profil yang sudah punya entri Support dipakai apa adanya. Endless diatur di WaveGenerator.
+    [SerializeField, Min(1)] private int supportFromRound = 2;
+    [SerializeField, Min(0)] private int supportMaxPerRound = 1;
+    [SerializeField, Min(0)] private int supportWeight = 1;
+
     [Header("Rounds (PCG)")]
     // Classic3: satu profil per ronde, urut dari ronde 1. Jumlah profil = jumlah ronde.
     [SerializeField] private EnemyRoundProfile[] rounds = EnemyRoundProfile.Defaults();
@@ -624,6 +631,26 @@ public class RunManager : MonoBehaviour
             Destroy(currentWave);
 
         EnemyRoundProfile profile = CurrentProfile;
+
+        // Support mulai ronde Support From Round. Tanpa prefab Support di Role Prefabs EnemySpawner, role ini dilewati
+        // dengan peringatan di Console.
+        bool supportDue = profile != null && (IsEndless ? endlessWaves.supportFrom : supportFromRound) <= CurrentRound;
+        bool supportReady = spawner.HasPrefab(EnemyRole.Support);
+
+        if (supportDue && !supportReady)
+            Debug.LogWarning("RunManager: ronde " + CurrentRound + " seharusnya berisi Support, tapi Role Prefabs EnemySpawner belum punya prefab Support. " +
+                             "Jalankan MathGate > Create > Support Enemy (prefab + spawner, scene terbuka), lalu simpan scene.", spawner);
+
+        // Classic3: Support disisipkan ke profil ronde.
+        if (supportDue && supportReady && !IsEndless && supportMaxPerRound > 0)
+        {
+            int min = CurrentRound == supportFromRound ? 1 : 0;
+            profile = profile.WithRole(new EnemySpawnEntry(EnemyRole.Support, supportWeight, min, supportMaxPerRound));
+        }
+
+        // Endless: profil sudah berisi Support. Tanpa prefab, entri Support dibuang supaya jumlah musuh tidak berkurang diam-diam.
+        if (profile != null && IsEndless && !supportReady)
+            profile = profile.WithoutRole(EnemyRole.Support);
 
         // Pengali Mode Dungeon dan faktor DDA digabung lalu dibulatkan sekali, supaya pembulatan tidak bertumpuk.
         float multiplier = Mode == GameMode.Dungeon && dungeonEnemyMultiplier > 1f ? dungeonEnemyMultiplier : 1f;

@@ -10,7 +10,7 @@ public class DdaLogger : MonoBehaviour
 {
     private const string Header =
         "timestamp,seed,mode,round,duration,kills,damageTaken,hpEnd,nearDeath,score,smoothed," +
-        "factorBefore,factorAfter,enemyCount,itemBonus,healRatio,maxTokens,died,waypointDelay,objective,gameMode";
+        "factorBefore,factorAfter,enemyCount,itemBonus,healRatio,maxTokens,died,waypointDelay,objective,gameMode,supportHeals";
 
     // Kosong = komponen di objek yang sama, lalu dicari di scene.
     [SerializeField] private DifficultyModel model;
@@ -77,7 +77,8 @@ public class DdaLogger : MonoBehaviour
             .Append(perf.died ? "1" : "0").Append(',')
             .Append(model.WaypointDelay.ToString("0.0", inv)).Append(',')
             .Append(perf.objective).Append(',')
-            .Append(perf.mode);
+            .Append(perf.mode).Append(',')
+            .Append(perf.supportHeals.ToString(inv));
 
         try
         {

@@ -3,5 +3,7 @@ public enum EnemyRole
 {
     Charger,
     Shooter,
-    Guardian
+    Guardian,
+    // Penyembuh rekan dengan tembakan lemah (Utility AI). Muncul mulai ronde/wave 2.
+    Support
 }
