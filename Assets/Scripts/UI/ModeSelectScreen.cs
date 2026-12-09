@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // Modal "Mulai Run", dibuka tombol MULAI di menu utama. Hanya ada satu cara bermain: run utama.
-// Floor biasa di dungeon prosedural, boss floor di salah satu arena, ekstraksi di Safezone setiap beberapa floor.
+// Floor biasa di dungeon prosedural, boss floor di salah satu arena. Skor diamankan otomatis saat run berakhir.
 // Ringkasan diambil dari pengaturan RunManager, jadi tetap benar jika angka di Inspector diubah. Esc menutup (diurus GameUI).
 public class ModeSelectScreen : UIScreen
 {
@@ -55,21 +55,22 @@ public class ModeSelectScreen : UIScreen
     protected override void OnShow()
     {
         RunManager run = ui.Run;
-        int bossEvery = run != null ? run.EndlessWaves.bossEvery : 6;
+        RunStructure structure = run != null ? run.Structure : null;
+        int floors = structure != null ? structure.FloorCount : 11;
+        string bosses = structure != null ? structure.BossFloorList() : "4, 8, 11";
 
         summary.text =
-            "Turun floor demi floor. Floor biasa ada di <b>dungeon</b> yang dibangun ulang setiap floor. " +
-            (bossEvery > 0
-                ? "Setiap <b>" + bossEvery + " floor</b> ada <b>boss floor</b> di salah satu arena."
-                : "Belum ada boss floor.") +
-            "\n\nDi Safezone kamu memilih gate sebelum turun. Portal <b>Ekstraksi</b> muncul sesekali untuk mengamankan skor. " +
-            "Mati berarti setengah skor sementara hilang.";
+            "Turun <b>" + floors + " floor</b>. Floor biasa ada di <b>dungeon</b> yang dibangun ulang setiap floor. " +
+            "Boss floor (<b>" + bosses + "</b>) ada di salah satu arena, dan final boss di floor terakhir.\n\n" +
+            "Pilih 1 dari 3 gate buff di awal run dan di Safezone tepat sebelum boss floor. Floor biasa langsung " +
+            "bersambung lewat portal Goal, termasuk setelah boss. Skor diamankan otomatis saat menang, mati, atau keluar.";
 
         UIKit.ClearChildren(chips);
-        AddChip("Dungeon BSP");
-        AddChip(bossEvery > 0 ? "Boss tiap " + bossEvery + " floor" : "Tanpa boss");
-        AddChip("Ekstraksi");
-        AddChip("Skor Aura + Koin");
+        // Satu baris tanpa bungkus: label dibuat pendek supaya muat di panel.
+        AddChip(floors + " floor");
+        AddChip("Boss " + bosses);
+        AddChip("Buff 1 dari 3");
+        AddChip("Skor + Koin");
 
         UIKit.ForceRebuild((RectTransform)summary.transform.parent);
     }

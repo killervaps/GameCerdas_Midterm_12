@@ -1,13 +1,13 @@
 using System;
 using UnityEngine;
 
-// Skor Aura satu run, plus rekor lokal (PlayerPrefs) per mode medan dan panjang run.
+// Skor Aura satu run, plus rekor lokal (PlayerPrefs) run utama: skor terbaik, floor terjauh, jumlah run menang.
 //   Kill       poin per role (boss = musuh di titik Boss Room) x (1 + Wave Bonus x (wave - 1)).
 //   Objective  bonus Objective Bonus x wave setiap objective ronde selesai.
-//   Boss wave  semua poin wave itu dikali Boss Score Multiplier (WaveGenerator).
+//   Boss floor semua poin floor itu dikali Boss Score Multiplier (WaveGenerator).
 //   Koin       saat run berakhir, skor akhir dikonversi menjadi Koin (CurrencyWallet), 1 Koin per Score Per Coin.
-//   Unbanked   skor sementara selama run. Ekstraksi (atau menang di Classic3) memindahkan semuanya ke Banked.
-//              MC mati: skor akhir = Banked + Death Keep x Unbanked, sisanya hilang.
+//   Unbanked   skor selama run. Diamankan utuh ke Banked secara otomatis saat run berakhir: menang (final boss kalah),
+//              MC mati, atau pemain keluar dari run (menu utama, ulangi run, tutup game). Tidak ada skor yang hilang.
 // Rekor disimpan saat run berakhir: skor terbaik dan wave terjauh yang dibersihkan.
 // RunManager menambahkan komponen ini otomatis jika belum ada di scene.
 [DisallowMultipleComponent]
@@ -31,10 +31,6 @@ public class AuraScore : MonoBehaviour
     // Bonus = nilai ini x wave.
     [SerializeField, Min(0)] private int objectiveBonus = 25;
 
-    [Header("Kematian")]
-    // Bagian skor sementara yang tetap dihitung saat MC mati.
-    [SerializeField, Range(0f, 1f)] private float deathKeep = 0.5f;
-
     [Header("Currency")]
     // Skor akhir yang aman dikonversi menjadi Koin saat run berakhir: 1 Koin per sekian skor (dibulatkan ke bawah).
     [SerializeField, Min(1)] private int scorePerCoin = 10;
@@ -49,9 +45,6 @@ public class AuraScore : MonoBehaviour
     public int Banked { get; private set; }
 
     public int Unbanked { get; private set; }
-
-    // Skor sementara yang hilang karena MC mati. 0 selama run masih berjalan atau setelah ekstraksi.
-    public int Lost { get; private set; }
 
     // Skor akhir run yang sudah berakhir. Selama run berjalan sama dengan Banked + Unbanked.
     public int Final => RunEnded ? Banked : Banked + Unbanked;
@@ -73,6 +66,9 @@ public class AuraScore : MonoBehaviour
     public int BestScore => PlayerPrefs.GetInt(RecordKey("score"), 0);
 
     public int BestWave => PlayerPrefs.GetInt(RecordKey("wave"), 0);
+
+    // Jumlah run yang dimenangkan (final boss kalah).
+    public int RunsWon => PlayerPrefs.GetInt(RecordKey("wins"), 0);
 
     // Dikirim setiap kali skor berubah. Argumen: poin yang ditambahkan (0 saat bank atau reset).
     public event Action<int> Changed;
@@ -108,7 +104,7 @@ public class AuraScore : MonoBehaviour
             runManager.RoundCleared += HandleRoundCleared;
             runManager.RunWon += HandleRunWon;
             runManager.RunLost += HandleRunLost;
-            runManager.RunExtracted += HandleRunExtracted;
+            runManager.RunQuit += HandleRunQuit;
         }
 
         if (battle != null)
@@ -123,7 +119,7 @@ public class AuraScore : MonoBehaviour
             runManager.RoundCleared -= HandleRoundCleared;
             runManager.RunWon -= HandleRunWon;
             runManager.RunLost -= HandleRunLost;
-            runManager.RunExtracted -= HandleRunExtracted;
+            runManager.RunQuit -= HandleRunQuit;
         }
 
         if (battle != null)
@@ -166,7 +162,6 @@ public class AuraScore : MonoBehaviour
     {
         Banked = 0;
         Unbanked = 0;
-        Lost = 0;
         WavesCleared = 0;
         RunEnded = false;
         IsNewRecord = false;
@@ -231,28 +226,30 @@ public class AuraScore : MonoBehaviour
 
     // ---------- Akhir run ----------
 
-    private void HandleRunExtracted()
+    // Pemain meninggalkan run yang masih berjalan: skor diamankan otomatis.
+    private void HandleRunQuit()
     {
-        Bank("ekstraksi");
+        Bank("keluar dari run");
+    }
+
+    // Game ditutup di tengah run: skor tetap diamankan supaya Koin dan rekor tidak hilang.
+    private void OnApplicationQuit()
+    {
+        if (runManager != null && runManager.IsInProgress)
+            Bank("game ditutup");
     }
 
     private void HandleRunWon()
     {
+        if (!RunEnded)
+            PlayerPrefs.SetInt(RecordKey("wins"), RunsWon + 1);
+
         Bank("menang");
     }
 
     private void HandleRunLost()
     {
-        if (RunEnded)
-            return;
-
-        int kept = Mathf.RoundToInt(Unbanked * deathKeep);
-        Lost = Unbanked - kept;
-        Banked += kept;
-        Unbanked = 0;
-
-        Log("MC mati, " + kept + " diamankan, " + Lost + " hilang, skor akhir " + Banked);
-        Finish();
+        Bank("MC mati");
     }
 
     private void Bank(string reason)
@@ -262,7 +259,6 @@ public class AuraScore : MonoBehaviour
 
         Banked += Unbanked;
         Unbanked = 0;
-        Lost = 0;
 
         Log(reason + ", semua skor diamankan, skor akhir " + Banked);
         Finish();
@@ -286,13 +282,13 @@ public class AuraScore : MonoBehaviour
 
         PlayerPrefs.Save();
 
-        // Satu konversi per run, dari skor akhir yang aman (sudah terpotong jika MC mati).
+        // Satu konversi per run, dari skor akhir.
         CoinsEarned = Banked / Mathf.Max(1, scorePerCoin);
         CurrencyWallet.Add(CoinsEarned);
         Log("+" + CoinsEarned + " Koin dari skor " + Banked + " (1 per " + scorePerCoin + "), saldo " + CurrencyWallet.Balance);
 
         Log("rekor " + RecordLabel() + ": skor " + BestScore + (IsNewRecord ? " (BARU)" : "") +
-            ", wave " + BestWave + (IsNewWaveRecord ? " (BARU)" : ""));
+            ", floor " + BestWave + (IsNewWaveRecord ? " (BARU)" : "") + ", menang " + RunsWon + "x");
 
         Changed?.Invoke(0);
     }

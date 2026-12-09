@@ -38,7 +38,7 @@ public class DungeonGoalPortal : MonoBehaviour
 
     private readonly List<Material> instances = new List<Material>();
 
-    // Warna pendar saat terbuka. Emas untuk portal Goal, warna lain untuk portal sejenis (mis. Ekstraksi).
+    // Warna pendar saat terbuka. Emas untuk portal Goal, warna lain untuk portal sejenis (mis. portal Lanjut).
     private Color openColor = DefaultOpenColor;
 
     private Light glow;

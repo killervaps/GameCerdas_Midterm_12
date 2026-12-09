@@ -31,12 +31,13 @@ public class GateSelectionRoom : MonoBehaviour
     // Dipakai hanya tanpa RunManager. Dengan RunManager, alur dimulai dari RunManager.
     [SerializeField] private bool startInSafezone = true;
 
-    [Header("Ekstraksi (Endless)")]
-    // Posisi portal Ekstraksi. Kosong = sejajar deretan gate, satu jarak gate di samping gate terakhir.
-    [SerializeField] private Transform extractionPoint;
-    // Model portal Ekstraksi. Kosong = model portal Goal dari DungeonGenerator, atau cakram jika tidak ada.
-    [SerializeField] private GameObject extractionPrefab;
-    [SerializeField] private Color extractionColor = new Color(0.3f, 0.85f, 1f);
+    [Header("Portal Lanjut")]
+    // Cadangan saat Safezone dikunjungi tanpa gate buff (mis. build penuh, atau Run Structure tanpa gate buff di awal).
+    // Posisi kosong = sejajar deretan gate, satu jarak gate di samping gate pertama.
+    [SerializeField] private Transform continuePoint;
+    // Model portal. Kosong = model portal Goal dari DungeonGenerator, atau cakram jika tidak ada.
+    [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("extractionPrefab")] private GameObject continuePrefab;
+    [SerializeField] private Color continueColor = new Color(0.95f, 0.75f, 0.3f);
 
     [Header("Debug")]
     [SerializeField] private bool logEvents = true;
@@ -49,13 +50,16 @@ public class GateSelectionRoom : MonoBehaviour
     private GatePortal activePortal;
     private bool drivenExternally;
     private WaveData upcomingWave;
-    private DungeonGoalPortal extractionPortal;
+    // Gate buff ditawarkan di kunjungan Safezone ini. Mati = gate ditutup, MC lanjut lewat portal Lanjut.
+    private bool buffOffer = true;
+    private string continueLabel = string.Empty;
+    private DungeonGoalPortal continuePortal;
 
-    // Portal Ekstraksi yang sedang terbuka, null jika tidak ditawarkan. Dipakai prompt "Tahan E" di HUD.
-    public DungeonGoalPortal ExtractionPortal => extractionPortal != null && extractionPortal.IsOpen ? extractionPortal : null;
+    // Portal Lanjut yang sedang terbuka, null jika Safezone ini membuka gate buff.
+    public DungeonGoalPortal ContinuePortal => continuePortal != null && continuePortal.IsOpen ? continuePortal : null;
 
-    // Dikirim saat MC selesai menahan Interact di portal Ekstraksi.
-    public event Action ExtractionChosen;
+    // MC masuk portal Lanjut dan sudah diteleport ke medan floor berikutnya.
+    public event Action ContinueChosen;
 
     public bool IsSelecting { get; private set; }
 
@@ -119,6 +123,30 @@ public class GateSelectionRoom : MonoBehaviour
             arenaSpawn = point;
     }
 
+    // Dipanggil RunManager setiap floor disiapkan, sebelum pilihan dibuka. Label = tujuan portal Lanjut, mis. "Floor 5/11".
+    public void SetBuffOffer(bool offerBuff, string label)
+    {
+        buffOffer = offerBuff;
+        continueLabel = label ?? string.Empty;
+    }
+
+    public bool BuffOffered => buffOffer;
+
+    public string ContinueLabel => continueLabel;
+
+    // Floor biasa tanpa Safezone: gate dan portal ditutup, MC langsung diteleport ke medan floor berikutnya.
+    public void EnterFloorDirect()
+    {
+        IsSelecting = false;
+        CloseAllPortals();
+        ClearActivePortal();
+        ShowContinue(false);
+
+        Log("langsung ke " + continueLabel + " tanpa Safezone");
+
+        TeleportPlayer(arenaSpawn);
+    }
+
     // Dipanggil RunManager di Awake. Room tidak memulai sendiri dan tombol debug R dimatikan.
     public void UseExternalDriver(int maxGates)
     {
@@ -132,39 +160,56 @@ public class GateSelectionRoom : MonoBehaviour
         maxGatesPerRun = Mathf.Max(1, maxGates);
     }
 
-    // ---------- Ekstraksi ----------
+    // ---------- Portal Lanjut ----------
 
-    // Dipanggil RunManager: tampilkan portal Ekstraksi di Safezone (Endless, setelah wave kelipatan tertentu).
-    public void ShowExtraction(bool show)
+    private void ShowContinue(bool show)
     {
         if (!show)
         {
-            if (extractionPortal != null)
+            if (continuePortal != null)
             {
-                extractionPortal.Close();
-                extractionPortal.gameObject.SetActive(false);
+                continuePortal.Close();
+                continuePortal.gameObject.SetActive(false);
             }
 
             return;
         }
 
-        if (extractionPortal == null)
-            extractionPortal = CreateExtractionPortal();
+        if (continuePortal == null)
+        {
+            GetSidePose(continuePoint, false, out Vector3 position, out Quaternion rotation);
+            continuePortal = CreateSidePortal("ContinuePortal", position, rotation, continueColor);
+            continuePortal.Entered += HandleContinueEntered;
+        }
 
-        if (extractionPortal == null)
-            return;
+        continuePortal.gameObject.SetActive(true);
+        continuePortal.Open();
 
-        extractionPortal.gameObject.SetActive(true);
-        extractionPortal.Open();
-
-        Log("portal Ekstraksi dibuka di " + extractionPortal.transform.position);
+        Log("portal Lanjut ke " + continueLabel + " dibuka di " + continuePortal.transform.position);
     }
 
-    private DungeonGoalPortal CreateExtractionPortal()
+    private void HandleContinueEntered(DungeonGoalPortal portal)
     {
-        GetExtractionPose(out Vector3 position, out Quaternion rotation);
+        if (!IsSelecting)
+            return;
 
-        GameObject prefab = extractionPrefab;
+        IsSelecting = false;
+        CloseAllPortals();
+        ClearActivePortal();
+        ShowContinue(false);
+
+        Log("MC masuk portal Lanjut ke " + continueLabel);
+
+        SfxManager.Play(SfxCue.GateChoose);
+        TeleportPlayer(arenaSpawn);
+
+        ContinueChosen?.Invoke();
+    }
+
+    // Model portal Goal dungeon (atau cakram) berwarna.
+    private DungeonGoalPortal CreateSidePortal(string portalName, Vector3 position, Quaternion rotation, Color color)
+    {
+        GameObject prefab = continuePrefab;
 
         if (prefab == null)
         {
@@ -186,22 +231,22 @@ public class GateSelectionRoom : MonoBehaviour
             Destroy(model.GetComponent<Collider>());
         }
 
-        model.name = "ExtractionPortal";
+        model.name = portalName;
 
         DungeonGoalPortal portal = model.AddComponent<DungeonGoalPortal>();
-        portal.SetColor(extractionColor);
+        portal.SetColor(color);
         portal.Build(2f);
-        portal.Entered += HandleExtractionEntered;
         return portal;
     }
 
-    // Titik Inspector, atau satu jarak gate di samping gate terakhir searah deretan gate, menempel ke lantai.
-    private void GetExtractionPose(out Vector3 position, out Quaternion rotation)
+    // Titik Inspector, atau satu jarak gate di samping gate terakhir (afterLast) atau sebelum gate pertama,
+    // searah deretan gate, menempel ke lantai.
+    private void GetSidePose(Transform point, bool afterLast, out Vector3 position, out Quaternion rotation)
     {
-        if (extractionPoint != null)
+        if (point != null)
         {
-            position = extractionPoint.position;
-            rotation = extractionPoint.rotation;
+            position = point.position;
+            rotation = point.rotation;
             return;
         }
 
@@ -221,36 +266,24 @@ public class GateSelectionRoom : MonoBehaviour
         }
 
         Transform last = gates[gates.Count - 1];
-        rotation = last.rotation;
+        Transform first = gates[0];
+        Transform anchor = afterLast ? last : first;
+        rotation = anchor.rotation;
 
         if (gates.Count == 1)
         {
-            position = last.position + last.right * 4f;
+            position = anchor.position + anchor.right * (afterLast ? 4f : -4f);
         }
         else
         {
-            Vector3 span = last.position - gates[0].position;
+            Vector3 span = last.position - first.position;
             span.y = 0f;
             float spacing = span.magnitude / (gates.Count - 1);
-            position = last.position + span.normalized * spacing;
+            position = anchor.position + span.normalized * (afterLast ? spacing : -spacing);
         }
 
         if (Physics.Raycast(position + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 10f, GameLayers.GroundMask, QueryTriggerInteraction.Ignore))
             position.y = hit.point.y;
-    }
-
-    private void HandleExtractionEntered(DungeonGoalPortal portal)
-    {
-        if (!IsSelecting)
-            return;
-
-        IsSelecting = false;
-        CloseAllPortals();
-        ClearActivePortal();
-
-        Log("MC memilih Ekstraksi");
-
-        ExtractionChosen?.Invoke();
     }
 
     private void Start()
@@ -332,14 +365,22 @@ public class GateSelectionRoom : MonoBehaviour
     {
         ClearActivePortal();
 
-        if (playerStats.SelectedGates.Count >= maxGatesPerRun)
+        // Tanpa gate buff (atau build sudah penuh): gate ditutup, MC lanjut lewat portal Lanjut supaya run tetap jalan.
+        bool buildFull = playerStats.SelectedGates.Count >= maxGatesPerRun;
+
+        if (!buffOffer || buildFull)
         {
             CloseAllPortals();
-            IsSelecting = false;
+            ShowContinue(true);
+            IsSelecting = true;
 
-            Log("build sudah penuh (" + maxGatesPerRun + " gate), semua gate ditutup");
+            Log(buildFull ? "build sudah penuh (" + maxGatesPerRun + " gate), hanya portal Lanjut" : "tanpa gate buff, hanya portal Lanjut");
+
+            SelectionOpened?.Invoke();
             return;
         }
+
+        ShowContinue(false);
 
         generator.Roll(portals.Length, offer);
 
@@ -365,6 +406,9 @@ public class GateSelectionRoom : MonoBehaviour
     public void RefreshOfferCards()
     {
         if (!IsSelecting)
+            return;
+
+        if (ContinuePortal != null)
             return;
 
         for (int i = 0; i < portals.Length && i < offer.Count; i++)
@@ -409,6 +453,7 @@ public class GateSelectionRoom : MonoBehaviour
 
         CloseAllPortals();
         ClearActivePortal();
+        ShowContinue(false);
 
         Log("memilih " + gate.DisplayName + ", teleport ke arena");
 

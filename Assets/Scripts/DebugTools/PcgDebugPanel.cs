@@ -14,6 +14,7 @@ using UnityEngine.Rendering;
 //             room (hijau), safe room (biru), titik Boss Room (warna role), vault (emas), pintu vault (biru), kunci (emas).
 //   Kontrol   F5 ulangi ronde dengan seed yang sama (hasil harus identik), F6 seed baru lalu ulangi ronde,
 //             kolom seed + tombol untuk memulai run baru dengan seed tertentu.
+//             F9 selesaikan floor ini (atau lewati portal setelah floor bersih), Shift+F9 auto finish setiap floor.
 public class PcgDebugPanel : MonoBehaviour
 {
     [Header("References (dicari otomatis jika kosong)")]
@@ -114,6 +115,13 @@ public class PcgDebugPanel : MonoBehaviour
                 Regenerate(false);
             else if (Keyboard.current.f6Key.wasPressedThisFrame)
                 Regenerate(true);
+            else if (Keyboard.current.f9Key.wasPressedThisFrame && runManager != null)
+            {
+                if (Keyboard.current.shiftKey.isPressed)
+                    runManager.DebugAutoFinish = !runManager.DebugAutoFinish;
+                else if (runManager.CanDebugFinish)
+                    runManager.DebugFinishFloor();
+            }
         }
 
         if (Time.unscaledTime >= nextRefresh)
@@ -174,8 +182,12 @@ public class PcgDebugPanel : MonoBehaviour
 
         // Jenis stage floor dan medan hasilnya (boss floor = arena, floor biasa = dungeon).
         if (runManager != null && runManager.CurrentRound > 0)
-            Line("Stage: <color=#ffc040>").Append(runManager.CurrentStage).Append("</color> <color=#aaaaaa>(medan ")
-                .Append(runManager.Mode).Append(runManager.IsEndless ? ", boss tiap " + runManager.EndlessWaves.bossEvery + " floor" : ", Debug Classic Run")
+            Line("Stage: <color=#ffc040>").Append(runManager.CurrentFloorType).Append(" / ").Append(runManager.CurrentStage)
+                .Append("</color> <color=#aaaaaa>(medan ").Append(runManager.Mode)
+                .Append(runManager.IsEndless
+                    ? ", boss floor " + runManager.Structure.BossFloorList() + ", Safezone " + (runManager.BuffGateOffered ? "gate buff" : "portal Lanjut") +
+                      ", Goal ke " + (runManager.GoalLeadsToSafezone ? "Safezone" : "floor berikutnya")
+                    : ", Debug Classic Run")
                 .Append(")</color>");
 
         AppendArena();
@@ -226,7 +238,10 @@ public class PcgDebugPanel : MonoBehaviour
             .Append(Swatch(PcgReject.Elevated, "menara")).Append(' ')
             .Append(Swatch(PcgReject.Unreachable, "jalur"));
 
-        Line("<color=#aaaaaa>[F5] ulangi seed  [F6] seed baru</color>");
+        Line("<color=#aaaaaa>[F5] ulangi seed  [F6] seed baru  [F9] selesaikan floor  [Shift+F9] auto finish</color>");
+
+        if (runManager != null && runManager.DebugAutoFinish)
+            builder.Append("  <color=#ff8866>AUTO FINISH AKTIF</color>");
 
         text = builder.ToString();
     }
@@ -471,7 +486,7 @@ public class PcgDebugPanel : MonoBehaviour
         GUI.matrix = Matrix4x4.Scale(new Vector3(uiScale, uiScale, 1f));
 
         float textHeight = 10f + lineCount * 18f;
-        float controlsHeight = 56f;
+        float controlsHeight = 84f;
         float screenHeight = Screen.height / uiScale;
         float x = margin.x;
         float y = screenHeight - margin.y - textHeight - controlsHeight;
@@ -489,8 +504,19 @@ public class PcgDebugPanel : MonoBehaviour
         if (GUI.Button(new Rect(x + half + 4f, row, half, 24f), "Seed baru (F6)"))
             Regenerate(true);
 
+        GUI.enabled = runManager != null && runManager.CanDebugFinish;
+
+        if (GUI.Button(new Rect(x, row + 28f, half, 24f), "Selesaikan floor (F9)"))
+            runManager.DebugFinishFloor();
+
+        GUI.enabled = runManager != null;
+
+        if (GUI.Button(new Rect(x + half + 4f, row + 28f, half, 24f),
+                runManager != null && runManager.DebugAutoFinish ? "Auto finish: AKTIF" : "Auto finish: mati"))
+            runManager.DebugAutoFinish = !runManager.DebugAutoFinish;
+
         GUI.enabled = true;
-        row += 28f;
+        row += 56f;
 
         seedInput = GUI.TextField(new Rect(x, row, 110f, 24f), seedInput, 10);
 

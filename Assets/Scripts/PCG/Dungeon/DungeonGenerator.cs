@@ -225,7 +225,7 @@ public partial class DungeonGenerator : MonoBehaviour
 
     public TileType[,] Grid => grid;
 
-    // Model portal Goal. Dipakai juga sebagai model portal Ekstraksi di Safezone jika tidak ada model khusus.
+    // Model portal Goal. Dipakai juga sebagai model portal Lanjut di Safezone jika tidak ada model khusus.
     public GameObject GoalPrefab => goalPrefab;
 
     // Graf ruangan dungeon yang sedang dibangun. Null sebelum generate atau setelah dungeon dihapus.

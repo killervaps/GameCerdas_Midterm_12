@@ -518,7 +518,7 @@ public class GameUI : MonoBehaviour
         if (state != RunState.Preparing)
             gateModal.Hide();
 
-        if (state == RunState.Victory || state == RunState.Defeat || state == RunState.Extracted)
+        if (state == RunState.Victory || state == RunState.Defeat)
         {
             CancelPendingResult();
             pendingResult = StartCoroutine(ShowResultAfterDelay(state));
@@ -527,11 +527,10 @@ public class GameUI : MonoBehaviour
         if (state == RunState.Preparing)
         {
             enemyPreview.Refresh();
-            ShowHint("safezone", () => "Dekati salah satu gate untuk membaca efeknya. <b>Tahan " + ControlHints.Glyph(PadAction.Interact) + "</b> untuk memilih.");
-
-            if (runManager != null && runManager.ExtractionOffered)
-                ShowHint("extraction", () => "Portal <b>Ekstraksi</b> terbuka. Masuk dan <b>tahan " + ControlHints.Glyph(PadAction.Interact) +
-                                             "</b> untuk mengakhiri run dan mengamankan skor, atau pilih gate untuk lanjut.");
+            // Safezone run utama hanya dikunjungi di awal run dan tepat sebelum boss floor (gate buff).
+            if (runManager == null || runManager.BuffGateOffered)
+                ShowHint("safezone", () => "Pilih <b>satu dari tiga gate buff</b>. Gate buff hanya dibuka di awal run dan tepat sebelum boss floor. " +
+                                           "Dekati gate untuk membaca efeknya, <b>tahan " + ControlHints.Glyph(PadAction.Interact) + "</b> untuk memilih.");
         }
         else if (state == RunState.Battle)
         {
@@ -545,8 +544,9 @@ public class GameUI : MonoBehaviour
                 ShowHint("cleared_boss", () => "Boss kalah! Portal keluar muncul di tengah arena. Berdiri di portal lalu <b>tahan " +
                                               ControlHints.Glyph(PadAction.Interact) + "</b> untuk kembali ke Safezone.");
             else if (runManager != null && runManager.Mode == GameMode.Dungeon)
-                ShowHint("cleared_dungeon", () => "Ronde bersih! Portal Goal terbuka. Berdiri di portal lalu <b>tahan " +
-                                                 ControlHints.Glyph(PadAction.Interact) + "</b> untuk kembali ke Safezone.");
+                ShowHint("cleared_dungeon", () => "Floor bersih! Portal Goal terbuka. Berdiri di portal lalu <b>tahan " +
+                                                 ControlHints.Glyph(PadAction.Interact) + "</b> untuk " +
+                                                 (runManager.GoalLeadsToSafezone ? "kembali ke Safezone." : "langsung turun ke floor berikutnya."));
             else
                 ShowHint("cleared", () => "Ronde bersih! HP pulih sebagian, lalu kamu kembali ke Safezone untuk memilih gate berikutnya.");
         }
@@ -693,7 +693,7 @@ public class GameUI : MonoBehaviour
     {
         RunState state = State;
         bool inGame = !IsMainMenuOpen && state != RunState.Idle;
-        bool ended = state == RunState.Victory || state == RunState.Defeat || state == RunState.Extracted;
+        bool ended = state == RunState.Victory || state == RunState.Defeat;
 
         bool announcing = IsAnnouncing;
 
@@ -705,10 +705,10 @@ public class GameUI : MonoBehaviour
         damageFeedback.SetVisible(combat);
         enemyPreview.SetVisible(inGame && state == RunState.Preparing);
         goalIndicator.ShowMarker = showGoalIndicator;
-        // Portal Goal dungeon atau portal keluar boss arena setelah floor bersih, atau kartu "Tahan E" portal Ekstraksi di Safezone.
+        // Portal Goal dungeon atau portal keluar boss arena setelah floor bersih, atau kartu "Tahan E" portal Lanjut di Safezone.
         bool goalPortal = state == RunState.RoundCleared && runManager != null && runManager.OpenPortal != null;
-        bool extraction = state == RunState.Preparing && runManager != null && runManager.ExtractionOffered;
-        goalIndicator.SetVisible(inGame && !announcing && (goalPortal || extraction));
+        bool continuePortal = state == RunState.Preparing && gateRoom != null && gateRoom.ContinuePortal != null;
+        goalIndicator.SetVisible(inGame && !announcing && (goalPortal || continuePortal));
         // Waypoint grup musuh hanya untuk Exterminate. Objective lain punya penanda sendiri.
         // Dibaca dari RunManager, karena state Battle diumumkan sebelum ObjectiveRunner membuat objective-nya.
         bool exterminate = runManager == null || runManager.CurrentObjective == ObjectiveType.Exterminate;

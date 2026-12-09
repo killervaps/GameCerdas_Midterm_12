@@ -14,6 +14,11 @@ public class BossSettings
     [Min(0.1f)] public float damageMultiplier = 1.5f;
     // Leash boss = setengah sisi terpanjang area spawn arena + nilai ini (meter), jadi boss menjaga seluruh arena.
     [Min(0f)] public float leashPadding = 2f;
+
+    [Header("Final Boss (floor terakhir)")]
+    [Min(0.5f)] public float finalScale = 1.8f;
+    [Min(0.1f)] public float finalHealthMultiplier = 6f;
+    [Min(0.1f)] public float finalDamageMultiplier = 1.8f;
 }
 
 // Objective boss floor di arena: selesai saat boss mati. Musuh tambahan (komposisi wave) muncul seperti biasa;
@@ -96,8 +101,13 @@ public class BossObjective : IWaveObjective
         if (boss == null)
             return;
 
-        boss.name = "Boss_" + settings.role;
-        boss.transform.localScale *= settings.scale;
+        bool final = context.Wave != null && context.Wave.FloorType == FloorType.FinalBoss;
+        float scale = final ? settings.finalScale : settings.scale;
+        float healthMultiplier = final ? settings.finalHealthMultiplier : settings.healthMultiplier;
+        float damageMultiplier = final ? settings.finalDamageMultiplier : settings.damageMultiplier;
+
+        boss.name = (final ? "FinalBoss_" : "Boss_") + settings.role;
+        boss.transform.localScale *= scale;
         spawner.MarkBoss(boss);
         context.Battle.Track(boss);
 
@@ -106,7 +116,7 @@ public class BossObjective : IWaveObjective
         if (controller != null)
         {
             float floorStat = spawner.LastStatMultiplier;
-            controller.ApplyStatMultipliers(floorStat * settings.healthMultiplier, floorStat * settings.damageMultiplier);
+            controller.ApplyStatMultipliers(floorStat * healthMultiplier, floorStat * damageMultiplier);
 
             if (controller.Brain is GuardianBrain guardian)
             {
@@ -123,7 +133,7 @@ public class BossObjective : IWaveObjective
                 TacticalCoordinator.Current.RegisterLate(controller);
         }
 
-        Debug.Log("BossObjective: boss " + boss.name + " muncul, HP " + boss.MaxHealth.ToString("0") + ", skala " + settings.scale.ToString("0.0"), boss);
+        Debug.Log("BossObjective: boss " + boss.name + " muncul, HP " + boss.MaxHealth.ToString("0") + ", skala " + scale.ToString("0.0"), boss);
     }
 
     // Generate-and-test di area spawn arena, beberapa kandidat lolos aturan PCG, lalu dipilih yang terjauh dari MC.

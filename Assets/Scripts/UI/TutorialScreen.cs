@@ -223,7 +223,8 @@ public class TutorialScreen : UIScreen
     {
         float safe = ui.Threat != null ? ui.Threat.SafeBelow : 0.8f;
         float danger = ui.Threat != null ? ui.Threat.DangerAbove : 1.25f;
-        int bossEvery = ui.Run != null ? ui.Run.EndlessWaves.bossEvery : 6;
+        int floors = ui.Run != null ? ui.Run.TotalRounds : 11;
+        string bosses = ui.Run != null && ui.Run.IsEndless ? ui.Run.Structure.BossFloorList() : "4, 8, 11";
 
         string safeHex = ThreatEstimator.LevelColorHex(ThreatLevel.Safe);
         string mediumHex = ThreatEstimator.LevelColorHex(ThreatLevel.Medium);
@@ -232,12 +233,13 @@ public class TutorialScreen : UIScreen
         return new[]
         {
             new Page("Tujuan",
-                "Turun sejauh mungkin, floor demi floor. Setiap floor punya alur yang sama:\n" +
-                "<b>1.</b> Di <b>Safezone</b>, pilih satu dari tiga gate.\n" +
-                "<b>2.</b> Kamu diteleport ke <b>dungeon</b> baru dan menyelesaikan objective floor.\n" +
-                "<b>3.</b> Portal Goal terbuka, HP pulih sebagian, lalu kembali ke Safezone.\n\n" +
-                "Setiap <b>" + bossEvery + " floor</b> ada <b>boss floor</b> di arena. Kalahkan boss, lalu masuk portal di tengah arena. " +
-                "Portal <b>Ekstraksi</b> di Safezone mengamankan skor. Efek gate <b>menumpuk</b> sepanjang run. Jika HP habis, run berakhir."),
+                "Turun <b>" + floors + " floor</b>. Setiap floor punya alur yang sama:\n" +
+                "<b>1.</b> Kamu masuk <b>dungeon</b> baru dan menyelesaikan objective floor.\n" +
+                "<b>2.</b> Portal Goal terbuka, HP pulih sebagian.\n" +
+                "<b>3.</b> Portal Goal langsung membawamu ke floor berikutnya.\n\n" +
+                "Di awal run dan tepat sebelum boss floor (<b>" + bosses + "</b>), kamu mampir ke <b>Safezone</b> untuk memilih " +
+                "<b>1 dari 3 gate buff</b>. Boss floor ada di arena, dan setelah boss kamu langsung turun ke floor berikutnya. " +
+                "Kalahkan final boss untuk menang. Jika HP habis atau kamu keluar, run berakhir dan skornya tetap diamankan."),
 
             new Page("Kontrol",
                 "<b>" + ControlHints.Move + "</b>  Bergerak\n" +

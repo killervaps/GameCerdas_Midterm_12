@@ -166,6 +166,18 @@ public class ObjectiveRunner : MonoBehaviour
             Complete();
     }
 
+    // Debug: objective floor ini dianggap selesai sekarang. Jalurnya sama dengan selesai normal
+    // (musuh sisa di-despawn, bonus objective, floor bersih).
+    public bool ForceComplete()
+    {
+        if (active == null || runManager == null || runManager.State != RunState.Battle)
+            return false;
+
+        Log("DEBUG: objective " + active.Type + " diselesaikan paksa");
+        Complete();
+        return true;
+    }
+
     private void Complete()
     {
         IWaveObjective finished = active;

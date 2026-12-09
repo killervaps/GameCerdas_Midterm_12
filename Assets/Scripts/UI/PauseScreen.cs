@@ -8,6 +8,7 @@ using UnityEngine.UI;
 public class PauseScreen : UIScreen
 {
     private TextMeshProUGUI info;
+    private RectTransform runMap;
     private TextMeshProUGUI statsText;
     private TextMeshProUGUI gatesText;
 
@@ -20,7 +21,9 @@ public class PauseScreen : UIScreen
         UIKit.Stretch(dim.rectTransform);
 
         Image panel = UIKit.CreatePanel("Panel", rect, UIKit.Panel);
-        UIKit.Place(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(980f, 640f));
+        // Tinggi kolom kiri: judul 88 + info dua baris 52 + peta run 34 + tombol 68 + 4 x 64 + 7 jarak x 14 = 596,
+        // jadi panel 700 (isi 620). Jika isi lebih tinggi dari panel, layout memadatkan judul (tombol punya tinggi tetap).
+        UIKit.Place(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(980f, 700f));
         HorizontalLayoutGroup row = UIKit.AddHorizontal(panel.gameObject, 36f, new RectOffset(44, 44, 40, 40), TextAnchor.UpperLeft);
         row.childForceExpandHeight = true;
 
@@ -32,15 +35,18 @@ public class PauseScreen : UIScreen
         // Judul berupa stiker krem miring. Dibungkus baris horizontal supaya stiker tidak ikut melebar.
         RectTransform titleRow = UIKit.CreateRect("TitleRow", left);
         UIKit.AddHorizontal(titleRow.gameObject, 0f, new RectOffset(4, 0, 4, 8), TextAnchor.MiddleLeft);
+        UIKit.Layout(titleRow).minHeight = 88f;
         Image title = UIKit.CreateStamp("Title", titleRow, 56f, -3f, out TextMeshProUGUI titleLabel);
         UIKit.SetStamp(title, titleLabel, "Jeda", UIKit.Cream);
         UIKit.SetShadowDistance(title, new Vector2(6f, -7f));
 
+        // Selalu dua baris: floor dan waktu, lalu seed kecil. Tidak bergantung pada pembungkusan teks.
         info = UIKit.CreateText("Info", left, string.Empty, 22f, UIKit.TextMuted);
-        UIKit.Layout(info, 40f);
+        info.textWrappingMode = TextWrappingModes.NoWrap;
+        info.overflowMode = TextOverflowModes.Ellipsis;
+        UIKit.Layout(info, 52f);
 
-        RectTransform spacer = UIKit.CreateRect("Spacer", left);
-        UIKit.Layout(spacer, 10f);
+        runMap = RunMapStrip.Create(left, "RunMap");
 
         Button resume = UIKit.CreateButton("ResumeButton", left, "LANJUTKAN", UIKit.Safe(ui.Resume), 68f, true);
         UIKit.CreateButton("TutorialButton", left, "CARA BERMAIN", UIKit.Safe(ui.OpenTutorial));
@@ -67,7 +73,7 @@ public class PauseScreen : UIScreen
         gatesText.gameObject.AddComponent<TMPRainbowLinks>();
 
         TextMeshProUGUI footer = UIKit.CreateText("Footer", rect, "<b>[Esc]</b> lanjutkan", 20f, UIKit.TextMuted, TextAlignmentOptions.Center);
-        UIKit.Place(footer.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(0f, -340f), new Vector2(600f, 30f));
+        UIKit.Place(footer.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(0f, -370f), new Vector2(600f, 30f));
         ControlHintLabel.Bind(footer, () => ControlHints.IsGamepad
             ? "<b>" + ControlHints.Glyph(PadAction.Pause) + "</b> / <b>" + ControlHints.Back + "</b> lanjutkan"
             : "<b>" + ControlHints.Glyph(PadAction.Pause) + "</b> lanjutkan");
@@ -79,9 +85,14 @@ public class PauseScreen : UIScreen
 
         if (run != null)
             info.text = run.RoundLabel(run.CurrentRound).Replace("/", " / ") + "   |   " + UIKit.FormatTime(run.RunDuration) +
-                        (PcgDirector.Current != null && PcgDirector.Current.HasRunSeed ? "   |   Seed " + PcgDirector.Current.RunSeed : string.Empty);
+                        (PcgDirector.Current != null && PcgDirector.Current.HasRunSeed
+                            ? "\n<size=80%>Seed " + PcgDirector.Current.RunSeed + "</size>"
+                            : string.Empty);
         else
             info.text = string.Empty;
+
+        // Kolom kiri menu jeda 380 px.
+        RunMapStrip.Refresh(runMap, run, 24f, 370f);
 
         statsText.text = BuildStatsText(ui.Stats, builder);
         gatesText.text = BuildGatesText(ui.Stats, builder);

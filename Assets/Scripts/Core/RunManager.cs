@@ -12,9 +12,7 @@ public enum RunState
     // Ronde bersih, jeda sebelum kembali ke Safezone.
     RoundCleared,
     Victory,
-    Defeat,
-    // Run Endless diakhiri lewat portal Ekstraksi di Safezone. Skor sementara diamankan.
-    Extracted
+    Defeat
 }
 
 // Panjang run. Classic3 = ronde buatan tangan (Rounds), Endless = wave tanpa akhir dari WaveGenerator.
@@ -73,14 +71,14 @@ public class RunManager : MonoBehaviour
     [SerializeField, Min(1f)] private float dungeonEnemyMultiplier = 2f;
 
     [Header("Run")]
-    // Cadangan demo: run Klasik 3 ronde lama di satu mode medan. Mati = run utama (floor tanpa batas,
-    // boss floor di arena).
+    // Struktur run utama: floor, boss floor, gate buff. Kosong = struktur bawaan 11 floor
+    // (boss 4, 8, final 11). Asset dibuat lewat MathGate > Run > Create Run Structure.
+    [SerializeField] private RunStructure runStructure;
+    // Cadangan demo: run Klasik 3 ronde lama di satu mode medan. Mati = run utama.
     [SerializeField] private bool debugClassicRun;
     [SerializeField] private GameMode debugClassicMode = GameMode.Dungeon;
     // Run utama: profil musuh tiap floor.
     [SerializeField] private WaveGenerator endlessWaves = new WaveGenerator();
-    // Run utama: portal Ekstraksi muncul di Safezone setelah floor kelipatan ini bersih.
-    [SerializeField, Min(1)] private int extractionEvery = 3;
 
     [Header("Support (Klasik)")]
     // Classic3: Support disisipkan ke profil ronde mulai ronde ini, minimal satu di ronde pertamanya.
@@ -96,7 +94,7 @@ public class RunManager : MonoBehaviour
     [SerializeField] private RoleCost[] roleCosts = RoleCost.Defaults();
 
     [Header("Objective (PCG)")]
-    // Bobot dasar undian objective tiap ronde. Ronde 1 dan boss wave selalu Exterminate. Survival dan Hold Zone
+    // Bobot dasar undian objective tiap ronde. Ronde 1 selalu Exterminate, boss floor selalu Boss. Survival dan Hold Zone
     // hanya dipilih di Mode Dungeon. Jika tidak ada calon tersisa, ronde memakai Exterminate.
     [SerializeField, Min(0f)] private float exterminateWeight = 2f;
     [SerializeField, Min(0f)] private float survivalWeight = 1f;
@@ -120,7 +118,13 @@ public class RunManager : MonoBehaviour
 
     [Header("Debug")]
     [SerializeField] private bool logEvents = true;
+    // Auto finish floor: setiap floor selesai sendiri setelah jeda ini, lalu MC langsung kembali ke Safezone tanpa
+    // berjalan ke portal. Gate tetap dipilih manual. Bisa juga dinyalakan saat Play lewat Shift+F9 (debug F1).
+    [SerializeField] private bool debugAutoFinish;
+    [SerializeField, Min(0f)] private float debugAutoFinishDelay = 1f;
 
+    private RunStructure defaultStructure;
+    private float stateEnteredTime;
     private Coroutine pendingReturn;
     private WaveData currentWave;
     private WaveData emptyWave;
@@ -146,37 +150,71 @@ public class RunManager : MonoBehaviour
 
     public RunLength Length => debugClassicRun ? RunLength.Classic3 : RunLength.Endless;
 
-    // Run utama (floor tanpa batas). False hanya untuk cadangan demo Debug Classic Run.
+    // Run utama berstruktur floor (RunStructure). False hanya untuk cadangan demo Debug Classic Run.
+    // Nama lama dipertahankan supaya kode yang membedakan run utama dan Klasik tidak perlu diubah semua.
     public bool IsEndless => !debugClassicRun;
 
-    // Jenis stage floor ini. Boss floor hanya ada di run utama.
+    public RunStructure Structure
+    {
+        get
+        {
+            if (runStructure != null)
+                return runStructure;
+
+            if (defaultStructure == null)
+                defaultStructure = RunStructure.CreateDefault();
+
+            return defaultStructure;
+        }
+    }
+
+    // Jenis floor dan stage. Boss floor hanya ada di run utama.
+    public FloorType FloorTypeOf(int floor)
+    {
+        return IsEndless ? Structure.TypeOf(floor) : FloorType.Normal;
+    }
+
     public StageType StageOf(int floor)
     {
-        return IsEndless && endlessWaves.IsBossWave(floor) ? StageType.BossArena : StageType.Dungeon;
+        return IsEndless ? Structure.StageOf(floor) : StageType.Dungeon;
     }
+
+    public FloorType CurrentFloorType => FloorTypeOf(CurrentRound);
 
     public StageType CurrentStage => StageOf(CurrentRound);
 
-    // Classic3: jumlah ronde. Endless: 0 (tanpa batas), pakai IsFinalRound dan RoundLabel untuk tampilan.
-    public int TotalRounds => IsEndless ? 0 : ClassicRounds;
+    // Run utama: jumlah floor di RunStructure. Classic3: jumlah ronde.
+    public int TotalRounds => IsEndless ? Structure.FloorCount : ClassicRounds;
 
     private int ClassicRounds => rounds != null ? rounds.Length : 0;
 
-    // Ronde ini yang terakhir (hanya Classic3).
-    public bool IsFinalRound => !IsEndless && CurrentRound >= ClassicRounds;
+    // Floor ini yang terakhir. Bersih = menang dan seluruh skor aman.
+    public bool IsFinalRound => CurrentRound >= TotalRounds;
 
     public WaveGenerator EndlessWaves => endlessWaves;
 
-    // Endless: wave ini boss wave.
-    public bool IsBossWave => IsEndless && endlessWaves.IsBossWave(CurrentRound);
+    // Floor ini boss floor (Boss atau Final Boss).
+    public bool IsBossWave => FloorTypeOf(CurrentRound) != FloorType.Normal;
 
-    // Endless: portal Ekstraksi sedang ditawarkan di Safezone.
-    public bool ExtractionOffered { get; private set; }
+    // Safezone sebelum floor ini membuka gate buff 1 dari 3 (true) atau hanya portal Lanjut (false).
+    public bool BuffGateOffered => !IsEndless || Structure.OffersBuffGateBefore(CurrentRound);
 
-    // Mis. "Floor 7" (run utama) atau "Ronde 2/3" (Classic3).
+    // Setelah floor ini bersih, MC mampir ke Safezone (gate buff floor berikutnya).
+    // False = portal Goal langsung membawa MC ke floor berikutnya.
+    public bool GoalLeadsToSafezone => !IsEndless || VisitsSafezoneBefore(CurrentRound + 1);
+
+    private bool VisitsSafezoneBefore(int floor)
+    {
+        return !IsEndless || floor <= 1 || Structure.OffersBuffGateBefore(floor);
+    }
+
+    // Boss floor yang sudah bersih di run ini.
+    public int BossesDefeated { get; private set; }
+
+    // Mis. "Floor 7/11" atau "Ronde 2/3".
     public string RoundLabel(int round)
     {
-        return IsEndless ? "Floor " + round : "Ronde " + round + "/" + ClassicRounds;
+        return (IsEndless ? "Floor " : "Ronde ") + round + "/" + TotalRounds;
     }
 
     // Wave ronde saat ini hasil PCG. Saat Preparing, ini wave yang akan dihadapi setelah memilih gate.
@@ -191,7 +229,7 @@ public class RunManager : MonoBehaviour
 
     public EnemyRoundProfile CurrentProfile =>
         IsEndless
-            ? (CurrentRound >= 1 ? endlessWaves.ProfileFor(CurrentRound) : null)
+            ? (CurrentRound >= 1 ? endlessWaves.ProfileFor(CurrentRound, IsBossWave) : null)
             : rounds != null && CurrentRound >= 1 && CurrentRound <= rounds.Length ? rounds[CurrentRound - 1] : null;
 
     // Medan floor saat ini. Run utama mengisinya dari StageType setiap floor disiapkan.
@@ -218,7 +256,10 @@ public class RunManager : MonoBehaviour
 
     public float RunEndTime { get; private set; }
 
-    public bool IsEnded => State == RunState.Victory || State == RunState.Defeat || State == RunState.Extracted;
+    public bool IsEnded => State == RunState.Victory || State == RunState.Defeat;
+
+    // Run sedang berjalan (Safezone, bertarung, atau floor bersih). Dipakai AuraScore untuk mengamankan skor saat keluar.
+    public bool IsInProgress => State == RunState.Preparing || State == RunState.Battle || State == RunState.RoundCleared;
 
     public float RunDuration => (IsEnded ? RunEndTime : Time.time) - RunStartTime;
 
@@ -238,8 +279,9 @@ public class RunManager : MonoBehaviour
 
     public event Action RunLost;
 
-    // Run Endless diakhiri lewat portal Ekstraksi.
-    public event Action RunExtracted;
+    // Run yang masih berjalan ditinggalkan pemain (kembali ke menu atau ulangi run). Dikirim sebelum state berubah,
+    // jadi skor run itu masih bisa diamankan.
+    public event Action RunQuit;
 
     private void Awake()
     {
@@ -253,7 +295,7 @@ public class RunManager : MonoBehaviour
         if (ClassicRounds == 0)
             Debug.LogError("RunManager: daftar Rounds masih kosong.", this);
 
-        // Gate dipilih sekali per ronde, jadi batas gate sama dengan jumlah ronde. Endless diatur ulang saat run mulai.
+        // Gate dipilih sekali per ronde, jadi batas gate sama dengan jumlah ronde. Run utama diatur ulang saat run mulai.
         gateRoom.UseExternalDriver(ClassicRounds);
 
         if (dungeon == null)
@@ -311,7 +353,7 @@ public class RunManager : MonoBehaviour
         if (gateRoom != null)
         {
             gateRoom.GateChosen += HandleGateChosen;
-            gateRoom.ExtractionChosen += HandleExtractionChosen;
+            gateRoom.ContinueChosen += HandleContinueChosen;
         }
 
         if (battle != null)
@@ -326,7 +368,7 @@ public class RunManager : MonoBehaviour
         if (gateRoom != null)
         {
             gateRoom.GateChosen -= HandleGateChosen;
-            gateRoom.ExtractionChosen -= HandleExtractionChosen;
+            gateRoom.ContinueChosen -= HandleContinueChosen;
         }
 
         if (battle != null)
@@ -358,6 +400,13 @@ public class RunManager : MonoBehaviour
         if (!Application.isPlaying)
             return;
 
+        // Ulangi run di tengah jalan: run lama dianggap ditinggalkan, skornya diamankan dulu.
+        if (IsInProgress)
+        {
+            Log("run ditinggalkan (ulangi run)");
+            RunQuit?.Invoke();
+        }
+
         CancelPendingReturn();
 
         battle.EndBattle();
@@ -367,10 +416,10 @@ public class RunManager : MonoBehaviour
         RunStartTime = Time.time;
         RunEndTime = 0f;
         objectiveHistory.Clear();
-        SetExtractionOffered(false);
 
-        // Endless: gate bisa dipilih setiap wave tanpa batas.
+        // Run utama: gate buff dibatasi RunStructure (awal run dan sebelum boss floor), bukan batas jumlah gate.
         gateRoom.SetMaxGates(IsEndless ? int.MaxValue : ClassicRounds);
+        BossesDefeated = 0;
 
         if (arenaSelector != null)
             arenaSelector.ResetHistory();
@@ -385,7 +434,7 @@ public class RunManager : MonoBehaviour
         gateRoom.ResetRun();
         playerHealth.RestoreFull();
 
-        Log("run baru, " + (IsEndless ? "run utama (boss tiap " + endlessWaves.bossEvery + " floor)" : "Klasik " + ClassicRounds + " ronde") + ", floor 1 di " + Mode);
+        Log("run baru, " + (IsEndless ? "run utama " + TotalRounds + " floor (boss di floor " + Structure.BossFloorList() + ")" : "Klasik " + ClassicRounds + " ronde") + ", floor 1 di " + Mode);
 
         SetState(RunState.Preparing);
     }
@@ -396,8 +445,13 @@ public class RunManager : MonoBehaviour
         if (!Application.isPlaying)
             return;
 
+        if (IsInProgress)
+        {
+            Log("run ditinggalkan (kembali ke menu)");
+            RunQuit?.Invoke();
+        }
+
         CancelPendingReturn();
-        SetExtractionOffered(false);
 
         battle.EndBattle();
         spawner.ClearWave();
@@ -421,31 +475,16 @@ public class RunManager : MonoBehaviour
         if (State != RunState.Preparing)
             return;
 
-        // Memilih gate berarti lanjut, tawaran ekstraksi ditutup.
-        SetExtractionOffered(false);
         BeginRound();
     }
 
-    // Endless: MC menahan Interact di portal Ekstraksi Safezone. Run berakhir dan skor sementara diamankan.
-    private void HandleExtractionChosen()
+    // Portal Lanjut di Safezone (tanpa gate buff): MC sudah diteleport GateSelectionRoom ke medan floor berikutnya.
+    private void HandleContinueChosen()
     {
-        if (State != RunState.Preparing || !ExtractionOffered)
+        if (State != RunState.Preparing)
             return;
 
-        SetExtractionOffered(false);
-        RunEndTime = Time.time;
-        Log("EKSTRAKSI setelah wave " + (CurrentRound - 1) + " dalam " + RunDuration.ToString("0.0") + " s");
-
-        SetState(RunState.Extracted);
-        RunExtracted?.Invoke();
-    }
-
-    private void SetExtractionOffered(bool offered)
-    {
-        ExtractionOffered = offered;
-
-        if (gateRoom != null)
-            gateRoom.ShowExtraction(offered);
+        BeginRound();
     }
 
     private void BeginRound()
@@ -490,12 +529,15 @@ public class RunManager : MonoBehaviour
         if (State != RunState.Battle)
             return;
 
+        if (IsBossWave)
+            BossesDefeated++;
+
         RoundCleared?.Invoke(CurrentRound);
 
         if (IsFinalRound)
         {
             RunEndTime = Time.time;
-            Log("MENANG, " + ClassicRounds + " ronde bersih dalam " + RunDuration.ToString("0.0") + " s");
+            Log("MENANG, " + TotalRounds + (IsEndless ? " floor" : " ronde") + " bersih dalam " + RunDuration.ToString("0.0") + " s");
 
             SetState(RunState.Victory);
             RunWon?.Invoke();
@@ -563,16 +605,17 @@ public class RunManager : MonoBehaviour
         CurrentRound++;
         spawner.ClearWave();
         PrepareRound();
+
+        // Floor tanpa gate buff (floor biasa dan floor setelah boss): langsung ke medan floor berikutnya tanpa Safezone.
+        if (!VisitsSafezoneBefore(CurrentRound))
+        {
+            gateRoom.EnterFloorDirect();
+            Log("langsung ke " + RoundLabel(CurrentRound) + " tanpa Safezone");
+            BeginRound();
+            return;
+        }
+
         gateRoom.ReturnToSafezone();
-
-        // Endless: setelah wave kelipatan Extraction Every bersih, portal Ekstraksi ditawarkan di samping gate.
-        int cleared = CurrentRound - 1;
-        bool offer = IsEndless && cleared > 0 && cleared % extractionEvery == 0;
-        SetExtractionOffered(offer);
-
-        if (offer)
-            Log("wave " + cleared + " bersih, portal Ekstraksi terbuka");
-
         SetState(RunState.Preparing);
     }
 
@@ -584,6 +627,8 @@ public class RunManager : MonoBehaviour
         GenerateWave();
         ChooseObjective();
         gateRoom.SetUpcomingWave(CurrentWave);
+        // Gate buff 1 dari 3 di awal run dan sebelum boss floor. Tanpa gate buff (cadangan), Safezone membuka portal Lanjut.
+        gateRoom.SetBuffOffer(BuffGateOffered, RoundLabel(CurrentRound));
 
         RoundPrepared?.Invoke(CurrentRound);
     }
@@ -737,12 +782,13 @@ public class RunManager : MonoBehaviour
         currentWave = WaveData.CreateRuntime(label, entries);
         currentWave.StatMultiplier = statMultiplier;
         currentWave.IsBossWave = IsBossWave;
+        currentWave.FloorType = CurrentFloorType;
         currentWave.BossStatMultiplier = IsBossWave ? endlessWaves.bossStatMultiplier : 1f;
 
         string budgetText = CurrentBudget > 0 ? ", budget " + spent + "/" + CurrentBudget : ", biaya " + spent;
         string ddaText = dda != null ? ", DDA " + dda.Mode + " x" + ddaMultiplier.ToString("0.00") : "";
         string capText = excess > 0 ? ", batas " + endlessWaves.maxEnemiesPerWave + " (+" + excess + " jadi stat x" + statMultiplier.ToString("0.00") + ")" : "";
-        string bossText = IsBossWave ? ", BOSS WAVE" : "";
+        string bossText = IsBossWave ? ", " + CurrentFloorType.ToString().ToUpperInvariant() + " FLOOR" : "";
 
         Log("komposisi " + label + " (PCG" + (bias != null && bias.Count > 0 ? ", bias " + area.name : "") + budgetText + ddaText + capText + bossText + "): " + currentWave.Describe());
     }
@@ -893,6 +939,11 @@ public class RunManager : MonoBehaviour
                 // DDA aktif menggantikan Partial Heal Ratio, mode Off memakai nilai Inspector.
                 DifficultyModel dda = DifficultyModel.Current;
                 float ratio = dda != null && dda.Active ? dda.HealRatio : partialHealRatio;
+
+                // Setelah boss floor heal lebih besar (Boss Heal Ratio di RunStructure).
+                if (IsEndless && IsBossWave)
+                    ratio = Mathf.Max(ratio, Structure.BossHealRatio);
+
                 playerHealth.Heal(playerHealth.MaxHealth * ratio);
                 break;
         }
@@ -958,9 +1009,69 @@ public class RunManager : MonoBehaviour
         }
     }
 
+    // ---------- Debug: auto finish floor ----------
+
+    public bool DebugAutoFinish
+    {
+        get => debugAutoFinish;
+        set
+        {
+            debugAutoFinish = value;
+            Log("DEBUG: auto finish floor " + (value ? "AKTIF" : "mati"));
+        }
+    }
+
+    public bool CanDebugFinish => State == RunState.Battle || (State == RunState.RoundCleared && !IsFinalRound);
+
+    // Saat bertarung: objective floor ini langsung selesai (musuh sisa di-despawn, tanpa skor kill).
+    // Setelah floor bersih: MC langsung kembali ke Safezone tanpa berjalan ke portal.
+    public void DebugFinishFloor()
+    {
+        if (!Application.isPlaying)
+            return;
+
+        if (State == RunState.Battle)
+        {
+            Log("DEBUG: " + RoundLabel(CurrentRound) + " diselesaikan paksa");
+
+            ObjectiveRunner runner = ObjectiveRunner.Current;
+
+            if (runner == null || !runner.ForceComplete())
+            {
+                battle.EndBattle();
+                CompleteRound();
+            }
+
+            return;
+        }
+
+        if (State == RunState.RoundCleared && !IsFinalRound)
+        {
+            Log("DEBUG: lewati portal, kembali ke Safezone");
+
+            if (pendingReturn != null)
+            {
+                StopCoroutine(pendingReturn);
+                pendingReturn = null;
+            }
+
+            ReturnToSafezone();
+        }
+    }
+
+    private void Update()
+    {
+        if (!debugAutoFinish || Time.time - stateEnteredTime < debugAutoFinishDelay)
+            return;
+
+        if (State == RunState.Battle || (State == RunState.RoundCleared && !IsFinalRound))
+            DebugFinishFloor();
+    }
+
     private void SetState(RunState state)
     {
         State = state;
+        stateEnteredTime = Time.time;
         StateChanged?.Invoke(state);
     }
 
