@@ -537,7 +537,7 @@ public class HudPanel : UIScreen
         RunManager run = ui.Run;
         bool endless = run != null && run.IsEndless;
         bool boss = wave != null && wave.IsBossWave;
-        string title = endless ? (boss ? "BOSS WAVE " : "WAVE ") + round : "RONDE " + round;
+        string title = endless ? (boss ? "BOSS FLOOR " : "FLOOR ") + round : "RONDE " + round;
 
         UIKit.SetStamp(bannerStamp, bannerTitle, title, boss ? UIKit.TradeOff : UIKit.Cream);
         bannerFinal.gameObject.SetActive(!endless && totalRounds > 0 && round >= totalRounds);
@@ -848,11 +848,11 @@ public class HudPanel : UIScreen
         shownRound = current;
         shownTotalRounds = total;
         UIKit.ClearChildren(roundTokens);
-        roundLabel.text = endless ? "Wave" : "Ronde";
+        roundLabel.text = endless ? "Floor" : "Ronde";
 
         if (endless)
         {
-            Color fill = run.IsBossWave ? UIKit.TradeOff : UIKit.Cream;
+            Color fill = run.CurrentStage == StageType.BossArena ? UIKit.TradeOff : UIKit.Cream;
             Image wave = UIKit.CreateToken("Wave", roundTokens, 40f, fill, current.ToString(), out _);
             wave.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -6f);
             return;

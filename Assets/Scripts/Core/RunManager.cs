@@ -25,10 +25,18 @@ public enum RunLength
 }
 
 // Medan pertempuran tiap ronde. Arena = salah satu dari 4 arena buatan tangan, Dungeon = dungeon BSP (Praktikum 10).
+// Run utama mengisinya otomatis dari jenis stage floor (StageType), bukan dari menu.
 public enum GameMode
 {
     Arena,
     Dungeon
+}
+
+// Jenis stage satu floor di run utama. Floor biasa di dungeon, boss floor di salah satu arena.
+public enum StageType
+{
+    Dungeon,
+    BossArena
 }
 
 public enum HealRule
@@ -39,7 +47,8 @@ public enum HealRule
 }
 
 // Alur satu run.
-// Safezone (pilih gate) -> teleport ke arena -> spawn wave -> pertempuran -> ronde bersih -> kembali ke Safezone.
+// Safezone (pilih gate) -> teleport ke medan floor -> spawn wave -> pertempuran -> floor bersih -> kembali ke Safezone.
+// Run utama hanya satu mode: floor biasa di dungeon, boss floor di arena (GameMode diisi dari StageType floor).
 // Arena dan komposisi musuh tiap ronde dibuat PCG dari seed run saat masuk Safezone, posisi musuh saat ronde mulai.
 // Menang jika ronde terakhir bersih, kalah jika HP MC habis. Build menumpuk sepanjang run dan di-reset saat run baru.
 public class RunManager : MonoBehaviour
@@ -63,12 +72,14 @@ public class RunManager : MonoBehaviour
     // Dungeon jauh lebih luas dari arena, jadi jumlah musuh, budget, dan batas Max per role dikali nilai ini.
     [SerializeField, Min(1f)] private float dungeonEnemyMultiplier = 2f;
 
-    [Header("Run Length")]
-    // Dipilih di layar pilihan mode. Nilai ini dipakai jika run dimulai tanpa menu (Start On Play).
-    [SerializeField] private RunLength runLength = RunLength.Classic3;
-    // Endless: profil musuh tiap wave.
+    [Header("Run")]
+    // Cadangan demo: run Klasik 3 ronde lama di satu mode medan. Mati = run utama (floor tanpa batas,
+    // boss floor di arena).
+    [SerializeField] private bool debugClassicRun;
+    [SerializeField] private GameMode debugClassicMode = GameMode.Dungeon;
+    // Run utama: profil musuh tiap floor.
     [SerializeField] private WaveGenerator endlessWaves = new WaveGenerator();
-    // Endless: portal Ekstraksi muncul di Safezone setelah wave kelipatan ini bersih.
+    // Run utama: portal Ekstraksi muncul di Safezone setelah floor kelipatan ini bersih.
     [SerializeField, Min(1)] private int extractionEvery = 3;
 
     [Header("Support (Klasik)")]
@@ -115,6 +126,8 @@ public class RunManager : MonoBehaviour
     private WaveData emptyWave;
     private Arena dungeonArena;
     private DungeonGoalPortal openPortal;
+    // Portal keluar boss floor di tengah arena, dibuat saat boss kalah dan dihapus saat kembali ke Safezone.
+    private DungeonGoalPortal arenaPortal;
     // Objective tiap ronde di run ini, indeks 0 = ronde 1.
     private readonly List<ObjectiveType> objectiveHistory = new List<ObjectiveType>();
     private readonly List<ObjectiveType> objectiveCandidates = new List<ObjectiveType>();
@@ -131,9 +144,18 @@ public class RunManager : MonoBehaviour
     // Dimulai dari 1.
     public int CurrentRound { get; private set; }
 
-    public RunLength Length => runLength;
+    public RunLength Length => debugClassicRun ? RunLength.Classic3 : RunLength.Endless;
 
-    public bool IsEndless => runLength == RunLength.Endless;
+    // Run utama (floor tanpa batas). False hanya untuk cadangan demo Debug Classic Run.
+    public bool IsEndless => !debugClassicRun;
+
+    // Jenis stage floor ini. Boss floor hanya ada di run utama.
+    public StageType StageOf(int floor)
+    {
+        return IsEndless && endlessWaves.IsBossWave(floor) ? StageType.BossArena : StageType.Dungeon;
+    }
+
+    public StageType CurrentStage => StageOf(CurrentRound);
 
     // Classic3: jumlah ronde. Endless: 0 (tanpa batas), pakai IsFinalRound dan RoundLabel untuk tampilan.
     public int TotalRounds => IsEndless ? 0 : ClassicRounds;
@@ -151,10 +173,10 @@ public class RunManager : MonoBehaviour
     // Endless: portal Ekstraksi sedang ditawarkan di Safezone.
     public bool ExtractionOffered { get; private set; }
 
-    // Mis. "Wave 7" (Endless) atau "Ronde 2/3" (Classic3).
+    // Mis. "Floor 7" (run utama) atau "Ronde 2/3" (Classic3).
     public string RoundLabel(int round)
     {
-        return IsEndless ? "Wave " + round : "Ronde " + round + "/" + ClassicRounds;
+        return IsEndless ? "Floor " + round : "Ronde " + round + "/" + ClassicRounds;
     }
 
     // Wave ronde saat ini hasil PCG. Saat Preparing, ini wave yang akan dihadapi setelah memilih gate.
@@ -172,8 +194,8 @@ public class RunManager : MonoBehaviour
             ? (CurrentRound >= 1 ? endlessWaves.ProfileFor(CurrentRound) : null)
             : rounds != null && CurrentRound >= 1 && CurrentRound <= rounds.Length ? rounds[CurrentRound - 1] : null;
 
-    // Dipilih dari menu utama sebelum run dimulai. Retry memakai mode yang sama.
-    public GameMode Mode { get; private set; } = GameMode.Arena;
+    // Medan floor saat ini. Run utama mengisinya dari StageType setiap floor disiapkan.
+    public GameMode Mode { get; private set; } = GameMode.Dungeon;
 
     public bool DungeonAvailable => dungeon != null && dungeon.GetComponent<Arena>() != null;
 
@@ -248,21 +270,40 @@ public class RunManager : MonoBehaviour
     }
 
     // Dipanggil menu utama sebelum StartRun. Mode Dungeon tanpa DungeonGenerator jatuh kembali ke Mode Arena.
+    // Hanya untuk cadangan demo Debug Classic Run: medan semua ronde Klasik.
     public void SetMode(GameMode mode)
     {
-        if (mode == GameMode.Dungeon && !DungeonAvailable)
-        {
-            Debug.LogWarning("RunManager: Mode Dungeon butuh DungeonGenerator dengan komponen Arena (MathGate > PCG > 4). Memakai Mode Arena.", this);
-            mode = GameMode.Arena;
-        }
-
-        Mode = mode;
+        debugClassicMode = mode;
     }
 
-    // Dipanggil layar pilihan mode sebelum StartRun.
+    // Hanya untuk cadangan demo: Classic3 = Debug Classic Run, Endless = run utama.
     public void SetRunLength(RunLength length)
     {
-        runLength = length;
+        debugClassicRun = length == RunLength.Classic3;
+    }
+
+    // Medan floor dari jenis stage-nya. Floor biasa = dungeon, boss floor = arena. Medan yang tidak tersedia di scene
+    // diganti medan lain supaya run tetap bisa dimainkan.
+    private void ApplyStage()
+    {
+        GameMode wanted = CurrentStage == StageType.BossArena
+            ? GameMode.Arena
+            : debugClassicRun ? debugClassicMode : GameMode.Dungeon;
+
+        if (wanted == GameMode.Dungeon && !DungeonAvailable)
+        {
+            Debug.LogWarning("RunManager: DungeonGenerator dengan komponen Arena tidak ada (MathGate > PCG > 4). Floor " + CurrentRound + " memakai arena.", this);
+            wanted = GameMode.Arena;
+        }
+
+        if (wanted == GameMode.Arena && arenaSelector == null && DungeonAvailable)
+        {
+            Debug.LogWarning("RunManager: ArenaSelector kosong, boss floor " + CurrentRound + " memakai dungeon.", this);
+            wanted = GameMode.Dungeon;
+        }
+
+        Mode = wanted;
+        ApplyModeScene();
     }
 
     private void OnEnable()
@@ -334,8 +375,6 @@ public class RunManager : MonoBehaviour
         if (arenaSelector != null)
             arenaSelector.ResetHistory();
 
-        ApplyModeScene();
-
         PcgDirector.BeginNewRun();
         RunStarted?.Invoke();
 
@@ -346,7 +385,7 @@ public class RunManager : MonoBehaviour
         gateRoom.ResetRun();
         playerHealth.RestoreFull();
 
-        Log("run baru, " + (IsEndless ? "Endless" : ClassicRounds + " ronde") + ", mode " + Mode);
+        Log("run baru, " + (IsEndless ? "run utama (boss tiap " + endlessWaves.bossEvery + " floor)" : "Klasik " + ClassicRounds + " ronde") + ", floor 1 di " + Mode);
 
         SetState(RunState.Preparing);
     }
@@ -425,7 +464,8 @@ public class RunManager : MonoBehaviour
     // wave (item tetap dimunculkan). Exterminate memunculkan komposisi wave seperti biasa.
     private WaveData WaveToSpawnAtStart()
     {
-        if (CurrentObjective == ObjectiveType.Exterminate)
+        // Boss floor: komposisi wave muncul sebagai musuh tambahan, boss dimunculkan BossObjective.
+        if (CurrentObjective == ObjectiveType.Exterminate || CurrentObjective == ObjectiveType.Boss)
             return CurrentWave;
 
         if (emptyWave == null)
@@ -459,6 +499,19 @@ public class RunManager : MonoBehaviour
 
             SetState(RunState.Victory);
             RunWon?.Invoke();
+            return;
+        }
+
+        // Boss floor di arena: portal keluar muncul di tengah arena.
+        if (CurrentStage == StageType.BossArena && Mode == GameMode.Arena && OpenArenaPortal())
+        {
+            Log("boss floor " + CurrentRound + " bersih, portal keluar terbuka di tengah arena");
+
+            SetState(RunState.RoundCleared);
+
+            openPortal = arenaPortal;
+            openPortal.Entered += HandlePortalEntered;
+            openPortal.Open();
             return;
         }
 
@@ -526,6 +579,7 @@ public class RunManager : MonoBehaviour
     // Bagian PCG yang dibuat di Safezone: arena, lalu komposisi musuh. Posisi musuh baru dibuat saat ronde mulai.
     private void PrepareRound(bool repick = false)
     {
+        ApplyStage();
         PrepareArena(repick);
         GenerateWave();
         ChooseObjective();
@@ -707,9 +761,10 @@ public class RunManager : MonoBehaviour
         {
             ObjectiveReason = "ronde 1 selalu Exterminate";
         }
-        else if (IsBossWave)
+        else if (CurrentStage == StageType.BossArena)
         {
-            ObjectiveReason = "boss wave selalu Exterminate";
+            chosen = ObjectiveType.Boss;
+            ObjectiveReason = "boss floor di arena";
         }
         else
         {
@@ -843,12 +898,53 @@ public class RunManager : MonoBehaviour
         }
     }
 
+    // Portal keluar boss floor: model portal Goal dungeon (atau cakram) di pusat area spawn arena, menempel NavMesh.
+    private bool OpenArenaPortal()
+    {
+        if (arenaPortal != null)
+            return true;
+
+        Arena arena = CurrentArena;
+        PcgSpawnArea area = spawner.CurrentArea;
+        Vector3 center = area != null ? area.WorldCenter : arena != null ? arena.transform.position : transform.position;
+
+        if (UnityEngine.AI.NavMesh.SamplePosition(center, out UnityEngine.AI.NavMeshHit hit, 8f, UnityEngine.AI.NavMesh.AllAreas))
+            center = hit.position;
+
+        GameObject prefab = dungeon != null ? dungeon.GoalPrefab : null;
+        GameObject model;
+
+        if (prefab != null)
+        {
+            model = Instantiate(prefab, center, Quaternion.identity, arena != null ? arena.transform : null);
+        }
+        else
+        {
+            model = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            model.transform.SetParent(arena != null ? arena.transform : null, false);
+            model.transform.position = center + Vector3.up * 0.03f;
+            model.transform.localScale = new Vector3(2.4f, 0.03f, 2.4f);
+            Destroy(model.GetComponent<Collider>());
+        }
+
+        model.name = "BossExitPortal";
+        arenaPortal = model.AddComponent<DungeonGoalPortal>();
+        arenaPortal.Build(2f);
+        return true;
+    }
+
     private void ClosePortal()
     {
         if (openPortal != null)
             openPortal.Entered -= HandlePortalEntered;
 
         openPortal = null;
+
+        if (arenaPortal != null)
+        {
+            Destroy(arenaPortal.gameObject);
+            arenaPortal = null;
+        }
     }
 
     private void CancelPendingReturn()

@@ -172,6 +172,12 @@ public class PcgDebugPanel : MonoBehaviour
         if (runManager != null && runManager.CurrentRound > 0)
             builder.Append("  <color=#aaaaaa>").Append(runManager.RoundLabel(runManager.CurrentRound).ToLowerInvariant()).Append("</color>");
 
+        // Jenis stage floor dan medan hasilnya (boss floor = arena, floor biasa = dungeon).
+        if (runManager != null && runManager.CurrentRound > 0)
+            Line("Stage: <color=#ffc040>").Append(runManager.CurrentStage).Append("</color> <color=#aaaaaa>(medan ")
+                .Append(runManager.Mode).Append(runManager.IsEndless ? ", boss tiap " + runManager.EndlessWaves.bossEvery + " floor" : ", Debug Classic Run")
+                .Append(")</color>");
+
         AppendArena();
         AppendDungeon();
 

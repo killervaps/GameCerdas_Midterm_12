@@ -370,23 +370,7 @@ public class GameUI : MonoBehaviour
             mainMenu.FocusFirst();
     }
 
-    public void StartGame(GameMode mode)
-    {
-        if (runManager != null)
-            runManager.SetMode(mode);
-
-        StartGame();
-    }
-
-    public void StartGame(GameMode mode, RunLength length)
-    {
-        if (runManager != null)
-            runManager.SetRunLength(length);
-
-        StartGame(mode);
-    }
-
-    // Retry dan Main lagi memakai mode yang sedang dipakai.
+    // Satu-satunya cara memulai run (menu Mulai Run, Retry, Main lagi).
     public void StartGame()
     {
         if (showcase != null)
@@ -557,7 +541,10 @@ public class GameUI : MonoBehaviour
         }
         else if (state == RunState.RoundCleared)
         {
-            if (runManager != null && runManager.Mode == GameMode.Dungeon)
+            if (runManager != null && runManager.OpenPortal != null && runManager.CurrentStage == StageType.BossArena)
+                ShowHint("cleared_boss", () => "Boss kalah! Portal keluar muncul di tengah arena. Berdiri di portal lalu <b>tahan " +
+                                              ControlHints.Glyph(PadAction.Interact) + "</b> untuk kembali ke Safezone.");
+            else if (runManager != null && runManager.Mode == GameMode.Dungeon)
                 ShowHint("cleared_dungeon", () => "Ronde bersih! Portal Goal terbuka. Berdiri di portal lalu <b>tahan " +
                                                  ControlHints.Glyph(PadAction.Interact) + "</b> untuk kembali ke Safezone.");
             else
@@ -583,10 +570,13 @@ public class GameUI : MonoBehaviour
             : string.Empty;
 
         string kicker = final ? "SEMUA RONDE SELESAI" : runManager.RoundLabel(round).ToUpperInvariant().Replace("/", " / ");
-        string title = final ? "KEMENANGAN!" : "RONDE BERSIH!";
-        string subtitle = "Musuh dikalahkan dalam <b>" + UIKit.FormatTime(battleTime) + "</b>" +
+        bool bossFloor = runManager.CurrentStage == StageType.BossArena;
+        string title = final ? "KEMENANGAN!" : bossFloor ? "BOSS KALAH!" : runManager.IsEndless ? "FLOOR BERSIH!" : "RONDE BERSIH!";
+        string subtitle = (bossFloor ? "Boss dikalahkan dalam <b>" : "Musuh dikalahkan dalam <b>") + UIKit.FormatTime(battleTime) + "</b>" +
                           (hp.Length > 0 ? "   |   " + hp : string.Empty) +
-                          (final ? string.Empty : runManager.Mode == GameMode.Dungeon ? "   |   portal Goal terbuka" : "   |   kembali ke Safezone...");
+                          (final ? string.Empty
+                              : runManager.OpenPortal != null ? (bossFloor ? "   |   portal keluar terbuka" : "   |   portal Goal terbuka")
+                              : "   |   kembali ke Safezone...");
 
         gateModal.Hide();
         hints.Hide();
@@ -715,8 +705,8 @@ public class GameUI : MonoBehaviour
         damageFeedback.SetVisible(combat);
         enemyPreview.SetVisible(inGame && state == RunState.Preparing);
         goalIndicator.ShowMarker = showGoalIndicator;
-        // Portal Goal dungeon setelah ronde bersih, atau kartu "Tahan E" portal Ekstraksi di Safezone (Endless).
-        bool goalPortal = state == RunState.RoundCleared && runManager != null && runManager.Mode == GameMode.Dungeon;
+        // Portal Goal dungeon atau portal keluar boss arena setelah floor bersih, atau kartu "Tahan E" portal Ekstraksi di Safezone.
+        bool goalPortal = state == RunState.RoundCleared && runManager != null && runManager.OpenPortal != null;
         bool extraction = state == RunState.Preparing && runManager != null && runManager.ExtractionOffered;
         goalIndicator.SetVisible(inGame && !announcing && (goalPortal || extraction));
         // Waypoint grup musuh hanya untuk Exterminate. Objective lain punya penanda sendiri.
@@ -726,7 +716,7 @@ public class GameUI : MonoBehaviour
         // Penanda zona selalu tampil selama ronde Hold Zone.
         bool holdZone = runManager != null && runManager.CurrentObjective == ObjectiveType.HoldZone;
         zoneIndicator.SetVisible(inGame && !announcing && state == RunState.Battle && holdZone);
-        // Minimap hanya di Mode Dungeon selama MC berada di dungeon. Di Arena disembunyikan.
+        // Minimap hanya selama MC berada di dungeon. Di arena (boss floor) disembunyikan.
         minimap.SetVisible(combat && runManager != null && runManager.Mode == GameMode.Dungeon);
 
         if (!inGame || ended)

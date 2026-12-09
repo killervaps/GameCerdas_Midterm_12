@@ -299,19 +299,17 @@ public class AuraScore : MonoBehaviour
 
     // ---------- Rekor ----------
 
-    // Rekor dipisah per mode medan (Arena/Dungeon) dan panjang run (Classic3/Endless).
+    // Satu rekor untuk run utama. Medan floor (dungeon atau arena) tidak memisahkan rekor lagi.
+    // Cadangan demo Debug Classic Run memakai rekor sendiri supaya tidak tercampur.
     private string RecordKey(string field)
     {
-        GameMode mode = runManager != null ? runManager.Mode : GameMode.Arena;
-        RunLength length = runManager != null ? runManager.Length : RunLength.Classic3;
-        return "aura_" + field + "_" + mode + "_" + length;
+        bool classic = runManager != null && !runManager.IsEndless;
+        return "aura_" + field + (classic ? "_classic" : "_run");
     }
 
     public string RecordLabel()
     {
-        GameMode mode = runManager != null ? runManager.Mode : GameMode.Arena;
-        RunLength length = runManager != null ? runManager.Length : RunLength.Classic3;
-        return mode + " " + (length == RunLength.Endless ? "Endless" : "Klasik");
+        return runManager != null && !runManager.IsEndless ? "Klasik (debug)" : "run";
     }
 
     private void Log(string message)

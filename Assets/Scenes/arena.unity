@@ -79084,7 +79084,8 @@ MonoBehaviour:
   dungeon: {fileID: 1557585634}
   hideArenasInDungeon: 1
   dungeonEnemyMultiplier: 2
-  runLength: 0
+  debugClassicRun: 0
+  debugClassicMode: 1
   endlessWaves:
     baseStart: 3
     linearGrowth: 0.6
@@ -79102,9 +79103,9 @@ MonoBehaviour:
     shooterWeight: 2
     guardianWeight: 1
     supportWeight: 1
-    maxEnemiesPerWave: 12
+    maxEnemiesPerWave: 26
     excessStatPerEnemy: 0.08
-    bossEvery: 6
+    bossEvery: 3
     bossStatMultiplier: 1.5
     bossScoreMultiplier: 2
   extractionEvery: 3

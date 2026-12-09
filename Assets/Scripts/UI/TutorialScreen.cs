@@ -223,7 +223,7 @@ public class TutorialScreen : UIScreen
     {
         float safe = ui.Threat != null ? ui.Threat.SafeBelow : 0.8f;
         float danger = ui.Threat != null ? ui.Threat.DangerAbove : 1.25f;
-        int rounds = ui.Run != null && ui.Run.TotalRounds > 0 ? ui.Run.TotalRounds : 3;
+        int bossEvery = ui.Run != null ? ui.Run.EndlessWaves.bossEvery : 6;
 
         string safeHex = ThreatEstimator.LevelColorHex(ThreatLevel.Safe);
         string mediumHex = ThreatEstimator.LevelColorHex(ThreatLevel.Medium);
@@ -232,11 +232,12 @@ public class TutorialScreen : UIScreen
         return new[]
         {
             new Page("Tujuan",
-                "Bertahan melewati <b>" + rounds + " ronde</b>. Setiap ronde punya alur yang sama:\n" +
+                "Turun sejauh mungkin, floor demi floor. Setiap floor punya alur yang sama:\n" +
                 "<b>1.</b> Di <b>Safezone</b>, pilih satu dari tiga gate.\n" +
-                "<b>2.</b> Kamu diteleport ke arena dan musuh muncul.\n" +
-                "<b>3.</b> Kalahkan semua musuh, HP pulih sebagian, lalu kembali ke Safezone.\n\n" +
-                "Efek gate <b>menumpuk</b> sepanjang run. Jika HP habis, run berakhir."),
+                "<b>2.</b> Kamu diteleport ke <b>dungeon</b> baru dan menyelesaikan objective floor.\n" +
+                "<b>3.</b> Portal Goal terbuka, HP pulih sebagian, lalu kembali ke Safezone.\n\n" +
+                "Setiap <b>" + bossEvery + " floor</b> ada <b>boss floor</b> di arena. Kalahkan boss, lalu masuk portal di tengah arena. " +
+                "Portal <b>Ekstraksi</b> di Safezone mengamankan skor. Efek gate <b>menumpuk</b> sepanjang run. Jika HP habis, run berakhir."),
 
             new Page("Kontrol",
                 "<b>" + ControlHints.Move + "</b>  Bergerak\n" +
@@ -252,7 +253,7 @@ public class TutorialScreen : UIScreen
                 "Tidak ada gate yang gratis: selalu ada <color=" + UIKit.BuffHex + "><b>buff</b></color> " +
                 "dan <color=" + UIKit.TradeOffHex + "><b>trade-off</b></color>.\n\n" +
                 "Berdiri di depan gate untuk membuka <b>kartu detail</b>: deskripsi, efek, perubahan stat, " +
-                "dan ancaman ronde berikutnya jika gate itu dipilih. Tahan <b>" + ControlHints.Glyph(PadAction.Interact) + "</b> untuk memilih.\n\n" +
+                "dan ancaman floor berikutnya jika gate itu dipilih. Tahan <b>" + ControlHints.Glyph(PadAction.Interact) + "</b> untuk memilih.\n\n" +
                 "Ingat urutan operasi: " + "×" + "2 lalu +10 hasilnya berbeda dengan +10 lalu " + "×" + "2."),
 
             new Page("Membaca Ancaman",
@@ -268,7 +269,7 @@ public class TutorialScreen : UIScreen
                 RoleLine(EnemyRole.Charger, "Mendekat lalu menerjang setelah ancang-ancang tiga ketukan. Menghindar ke samping saat ia bersiap.") + "\n\n" +
                 RoleLine(EnemyRole.Shooter, "Menembak dari tepat di luar jangkauanmu dan kabur saat HP-nya rendah. Range tinggi membantu.") + "\n\n" +
                 RoleLine(EnemyRole.Guardian, "Menjaga area dan melindungi Shooter. Kelompok yang rapat empuk untuk Aura Burst.") + "\n\n" +
-                RoleLine(EnemyRole.Support, "Muncul mulai ronde 2. Menyembuhkan rekan yang terluka dari belakang dan menembak lemah. Habisi duluan.")),
+                RoleLine(EnemyRole.Support, "Muncul mulai floor 2. Menyembuhkan rekan yang terluka dari belakang dan menembak lemah. Habisi duluan.")),
         };
     }
 

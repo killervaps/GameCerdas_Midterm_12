@@ -153,9 +153,9 @@ public class ResultScreen : UIScreen
             if (run.IsEndless)
             {
                 subtitle.text = extracted
-                    ? "Keluar dengan selamat setelah wave " + cleared + "."
-                    : "MC tumbang di wave " + run.CurrentRound + ".";
-                roundCaption.text = "Wave dibersihkan";
+                    ? "Keluar dengan selamat setelah floor " + cleared + "."
+                    : "MC tumbang di floor " + run.CurrentRound + ".";
+                roundCaption.text = "Floor dibersihkan";
                 roundValue.text = cleared.ToString();
             }
             else
@@ -183,9 +183,9 @@ public class ResultScreen : UIScreen
             coinValue.text = "+" + aura.CoinsEarned.ToString("N0");
             coinValue.color = aura.CoinsEarned > 0 ? UIKit.Accent : UIKit.Text;
             coinCaption.text = "Koin (total " + CurrencyWallet.Balance.ToString("N0") + ")";
-            recordCaption.text = "Rekor " + aura.RecordLabel() + ", wave " + aura.BestWave;
-            recordBadgeLabel.text = aura.IsNewRecord && aura.IsNewWaveRecord ? "Rekor baru! Skor dan wave"
-                : aura.IsNewRecord ? "Rekor baru!" : "Rekor wave baru!";
+            recordCaption.text = "Rekor " + aura.RecordLabel() + ", floor " + aura.BestWave;
+            recordBadgeLabel.text = aura.IsNewRecord && aura.IsNewWaveRecord ? "Rekor baru! Skor dan floor"
+                : aura.IsNewRecord ? "Rekor baru!" : "Rekor floor baru!";
         }
 
         gateValue.text = stats != null ? stats.SelectedGates.Count.ToString() : "-";
