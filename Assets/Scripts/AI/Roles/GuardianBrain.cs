@@ -10,6 +10,7 @@ using UnityEngine.AI;
 //   5. MC di aggro radius                    -> hadang di titik interpose
 //   6. Lainnya                               -> Guard, jaga anchor atau berdiri di titik interpose
 // Anchor default adalah titik diam di posisi spawn. TacticalCoordinator (M6) bisa memasang Shooter sebagai anchor (mode bodyguard).
+// BossBrain menurunkan kelas ini: pohon di atas tetap dipakai untuk kejar dan pukul, serangan boss dijalankan di atasnya.
 public class GuardianBrain : EnemyBrain
 {
     [Header("Anchor")]
@@ -35,8 +36,21 @@ public class GuardianBrain : EnemyBrain
     // Lebih dari 0 selama Hold Zone: leash diganti radius zona + jarak tambahan.
     private float zoneLeash;
     private bool pinned;
+    private float lastSwingResolveTime = float.NegativeInfinity;
 
     public override string BrainName => "BT/Guardian";
+
+    // Pengali kecepatan saat mengejar MC untuk memukul. Boss enrage lebih cepat.
+    protected virtual float ChaseSpeedMultiplier => 1f;
+
+    // Pengali jangkauan pukulan. Boss yang diperbesar menjangkau lebih jauh.
+    protected virtual float ReachMultiplier => 1f;
+
+    // False = tidak memakai token serangan (boss), jadi token tetap tersedia untuk musuh lain.
+    protected virtual bool UsesAttackTokens => true;
+
+    // Waktu (Time.time) pukulan terakhir mendarat atau meleset.
+    protected float LastSwingResolveTime => lastSwingResolveTime;
 
     public Transform Anchor => anchor;
 
@@ -108,7 +122,7 @@ public class GuardianBrain : EnemyBrain
             }),
             new SequenceNode(new List<BTNode>
             {
-                new ConditionNode(() => PlayerInAggro() && Controller.RequestAttackToken()),
+                new ConditionNode(() => PlayerInAggro() && AcquireToken()),
                 new ActionNode(Engage)
             }),
             new SequenceNode(new List<BTNode>
@@ -187,11 +201,24 @@ public class GuardianBrain : EnemyBrain
 
         root.Tick();
 
-        if (wasEngaging && !engaging && !enraged && Controller.HasAttackToken)
+        if (UsesAttackTokens && wasEngaging && !engaging && !enraged && Controller.HasAttackToken)
             Controller.ReleaseAttackToken();
     }
 
-    private void OnDestroy()
+    private bool AcquireToken()
+    {
+        return !UsesAttackTokens || Controller.RequestAttackToken();
+    }
+
+    private bool HoldsToken => !UsesAttackTokens || Controller.HasAttackToken;
+
+    // Membatalkan pukulan yang belum mendarat, mis. saat boss memulai serangan khusus.
+    protected void CancelSwing()
+    {
+        swingPending = false;
+    }
+
+    protected virtual void OnDestroy()
     {
         if (staticAnchor != null)
             Destroy(staticAnchor.gameObject);
@@ -204,7 +231,7 @@ public class GuardianBrain : EnemyBrain
     }
 
     // Pukulan diselesaikan per frame supaya tepat waktu, walau brain hanya tick 0,1-0,2 s.
-    private void Update()
+    protected virtual void Update()
     {
         if (swingPending && Time.time >= swingHitTime)
             ResolveSwing();
@@ -323,7 +350,7 @@ public class GuardianBrain : EnemyBrain
         engaging = true;
         SetAction(EnemyAction.Attack);
 
-        MeleeOrApproach(Blackboard.Player, 1f);
+        MeleeOrApproach(Blackboard.Player, ChaseSpeedMultiplier);
 
         return NodeState.Running;
     }
@@ -408,19 +435,21 @@ public class GuardianBrain : EnemyBrain
             return;
         }
 
-        if (Blackboard.DistanceToPlayer <= Data.AttackRange)
+        float attackRange = Data.AttackRange * ReachMultiplier;
+
+        if (Blackboard.DistanceToPlayer <= attackRange)
         {
             Motor.Stop();
             Motor.FacePosition(player.transform.position);
 
-            if (Time.time >= nextAttackTime && Controller.HasAttackToken)
+            if (Time.time >= nextAttackTime && HoldsToken)
                 StartSwing();
 
             return;
         }
 
         Motor.ClearFacing();
-        Motor.MoveTo(player.transform.position, speedMultiplier, Data.AttackRange * 0.8f);
+        Motor.MoveTo(player.transform.position, speedMultiplier, attackRange * 0.8f);
     }
 
     // Animasi dimulai sekarang, damage menyusul setelah Melee Hit Delay. MC punya kesempatan menghindar.
@@ -440,6 +469,7 @@ public class GuardianBrain : EnemyBrain
     private void ResolveSwing()
     {
         swingPending = false;
+        lastSwingResolveTime = Time.time;
 
         if (Controller.Health.IsDead)
             return;
@@ -452,7 +482,7 @@ public class GuardianBrain : EnemyBrain
         Vector3 toPlayer = player.transform.position - transform.position;
         toPlayer.y = 0f;
 
-        bool inRange = toPlayer.magnitude <= Data.AttackRange * Data.MeleeHitRangeMultiplier;
+        bool inRange = toPlayer.magnitude <= Data.AttackRange * ReachMultiplier * Data.MeleeHitRangeMultiplier;
         bool inFront = Data.MeleeHitAngle >= 360f || Vector3.Angle(transform.forward, toPlayer) <= Data.MeleeHitAngle * 0.5f;
 
         if (inRange && inFront)
@@ -492,7 +522,7 @@ public class GuardianBrain : EnemyBrain
         return Vector3.Distance(a, b);
     }
 
-    private void OnDrawGizmos()
+    protected virtual void OnDrawGizmos()
     {
         if (!drawGizmos)
             return;

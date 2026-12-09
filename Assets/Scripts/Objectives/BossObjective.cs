@@ -2,30 +2,19 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// Angka boss sementara (Guardian yang diperkuat), diatur di Inspector ObjectiveRunner.
+// Pengaturan objective boss di Inspector ObjectiveRunner. Nama, ukuran, kekuatan, fase, dan aura ada di BossData.
 [Serializable]
 public class BossSettings
 {
-    public EnemyRole role = EnemyRole.Guardian;
-    // Skala model boss terhadap role dasarnya.
-    [Min(0.5f)] public float scale = 1.5f;
-    // Pengali HP dan damage di atas pengali stat floor.
-    [Min(0.1f)] public float healthMultiplier = 4f;
-    [Min(0.1f)] public float damageMultiplier = 1.5f;
     // Leash boss = setengah sisi terpanjang area spawn arena + nilai ini (meter), jadi boss menjaga seluruh arena.
     [Min(0f)] public float leashPadding = 2f;
-
-    [Header("Final Boss (floor terakhir)")]
-    [Min(0.5f)] public float finalScale = 1.8f;
-    [Min(0.1f)] public float finalHealthMultiplier = 6f;
-    [Min(0.1f)] public float finalDamageMultiplier = 1.8f;
 }
 
 // Objective boss floor di arena: selesai saat boss mati. Musuh tambahan (komposisi wave) muncul seperti biasa;
 // yang masih hidup saat boss mati di-despawn ObjectiveRunner.
-// Boss sementara = Guardian yang diperbesar dan diperkuat, dimunculkan lewat generate-and-test di area spawn arena
-// sejauh mungkin dari MC. Anchor Guardian dipindah ke pusat arena dengan leash seluas arena, lalu langsung diberi
-// tahu posisi MC.
+// Boss = role dasar BossData (Guardian) yang diperbesar dan diperkuat, tanpa tint role, dengan BossController,
+// BossAura, dan BossBrain (menggantikan GuardianBrain). Dimunculkan lewat generate-and-test di area spawn arena sejauh
+// mungkin dari MC. Anchor dipindah ke pusat arena dengan leash seluas arena, lalu langsung diberi tahu posisi MC.
 public class BossObjective : IWaveObjective
 {
     private readonly BossSettings settings;
@@ -85,10 +74,12 @@ public class BossObjective : IWaveObjective
         EnemySpawner spawner = context.Spawner;
         PcgSpawnArea area = spawner != null ? spawner.CurrentArea : null;
         PlayerHealth player = PlayerHealth.Current;
+        bool final = context.Wave != null && context.Wave.FloorType == FloorType.FinalBoss;
+        BossData data = context.Wave != null && context.Wave.Boss != null ? context.Wave.Boss : BossData.Fallback(1, final);
 
-        if (spawner == null || !spawner.HasPrefab(settings.role))
+        if (spawner == null || !spawner.HasPrefab(data.baseRole))
         {
-            Debug.LogWarning("BossObjective: prefab " + settings.role + " tidak ada di EnemySpawner, floor ini selesai saat semua musuh mati.");
+            Debug.LogWarning("BossObjective: prefab " + data.baseRole + " tidak ada di EnemySpawner, floor ini selesai saat semua musuh mati.");
             return;
         }
 
@@ -96,27 +87,30 @@ public class BossObjective : IWaveObjective
         Vector3 center = area != null ? area.WorldCenter : playerPosition;
         Vector3 position = FarthestPlacement(area, spawner, playerPosition, center);
 
-        boss = spawner.SpawnAt(settings.role, position);
+        boss = spawner.SpawnAt(data.baseRole, position);
 
         if (boss == null)
             return;
 
-        bool final = context.Wave != null && context.Wave.FloorType == FloorType.FinalBoss;
-        float scale = final ? settings.finalScale : settings.scale;
-        float healthMultiplier = final ? settings.finalHealthMultiplier : settings.healthMultiplier;
-        float damageMultiplier = final ? settings.finalDamageMultiplier : settings.damageMultiplier;
+        float scale = data.scale;
 
-        boss.name = (final ? "FinalBoss_" : "Boss_") + settings.role;
+        boss.name = (final ? "FinalBoss_" : "Boss_") + data.displayName;
         boss.transform.localScale *= scale;
         spawner.MarkBoss(boss);
         context.Battle.Track(boss);
 
         EnemyController controller = boss.GetComponent<EnemyController>();
+        BossBrain brain = null;
+        // DDA: faktor tinggi = boss lebih tebal. Hanya HP, damage tetap.
+        float ddaHealth = DifficultyModel.Current != null ? DifficultyModel.Current.BossHealthMultiplier : 1f;
 
         if (controller != null)
         {
             float floorStat = spawner.LastStatMultiplier;
-            controller.ApplyStatMultipliers(floorStat * healthMultiplier, floorStat * damageMultiplier);
+            controller.ApplyStatMultipliers(floorStat * data.healthMultiplier * ddaHealth, floorStat * data.damageMultiplier);
+
+            if (controller.Brain is GuardianBrain)
+                brain = BossBrain.Install(controller);
 
             if (controller.Brain is GuardianBrain guardian)
             {
@@ -133,7 +127,26 @@ public class BossObjective : IWaveObjective
                 TacticalCoordinator.Current.RegisterLate(controller);
         }
 
-        Debug.Log("BossObjective: boss " + boss.name + " muncul, HP " + boss.MaxHealth.ToString("0") + ", skala " + scale.ToString("0.0"), boss);
+        // Setelah stat diterapkan, supaya tint role (dipasang saat role data diterapkan) ikut dilepas.
+        BossController bossController = boss.gameObject.AddComponent<BossController>();
+        bossController.DdaHealthMultiplier = ddaHealth;
+        bossController.Setup(data, context.Round);
+
+        if (brain != null)
+        {
+            brain.Bind(bossController, new BossArena
+            {
+                Center = center,
+                Spawner = spawner,
+                Battle = context.Battle,
+                Random = PcgDirector.Stream(context.Round, PcgStream.Boss)
+            });
+        }
+
+        Debug.Log("BossObjective: boss " + data.displayName + " (" + data.title + ") muncul, HP " + boss.MaxHealth.ToString("0") +
+                  " (DDA x" + ddaHealth.ToString("0.00") + ")" +
+                  ", skala " + scale.ToString("0.0") + ", aura " + GateRarityStyle.Label(data.auraRarity) +
+                  ", fase " + data.PhaseCount, boss);
     }
 
     // Generate-and-test di area spawn arena, beberapa kandidat lolos aturan PCG, lalu dipilih yang terjauh dari MC.

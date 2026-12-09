@@ -190,6 +190,8 @@ public class PcgDebugPanel : MonoBehaviour
                     : ", Debug Classic Run")
                 .Append(")</color>");
 
+        AppendBoss();
+
         AppendArena();
         AppendDungeon();
 
@@ -391,6 +393,41 @@ public class PcgDebugPanel : MonoBehaviour
 
             builder.Append(' ').Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(GateRarityStyle.Color(rarity))).Append('>').Append(GateRarityStyle.Label(rarity)).Append("</color> ").Append(Mathf.RoundToInt(chance * 100f)).Append('%');
         }
+    }
+
+    // Boss yang sedang hidup (nama, HP, fase, aura, status kebal/enrage), atau boss floor berikutnya di Safezone.
+    private void AppendBoss()
+    {
+        BossController boss = BossController.Current;
+
+        if (boss != null && boss.Data != null)
+        {
+            BossData data = boss.Data;
+            float ratio = boss.Health != null ? boss.Health.HealthRatio : 0f;
+            Line("Boss: <color=#ff8080>").Append(data.displayName).Append("</color> <color=#aaaaaa>(").Append(data.title)
+                .Append(")</color> HP ").Append(boss.Health != null ? boss.Health.CurrentHealth.ToString("0") : "-")
+                .Append('/').Append(boss.Health != null ? boss.Health.MaxHealth.ToString("0") : "-")
+                .Append(" (").Append(Mathf.CeilToInt(ratio * 100f)).Append("%), fase ").Append(boss.Phase).Append('/').Append(boss.PhaseCount)
+                .Append(", aura ").Append(GateRarityStyle.Label(data.auraRarity))
+                .Append(", skala ").Append(data.scale.ToString("0.0"))
+                .Append(boss.IsImmune ? ", <color=#ffffff>KEBAL</color>" : string.Empty)
+                .Append(boss.IsEnraged ? ", <color=#ff5050>ENRAGE</color>" : string.Empty);
+
+            BossBrain brain = BossBrain.Current;
+
+            if (brain != null)
+                Line("  BossBrain: ").Append(brain.DebugDetail);
+
+            return;
+        }
+
+        WaveData wave = runManager != null ? runManager.CurrentWave : null;
+
+        if (wave != null && wave.Boss != null)
+            Line("Boss floor ini: <color=#ff8080>").Append(wave.Boss.displayName).Append("</color> <color=#aaaaaa>(")
+                .Append(wave.Boss.title).Append(", HP x").Append(wave.Boss.healthMultiplier.ToString("0.0"))
+                .Append(", ").Append(wave.Boss.PhaseCount).Append(" fase, aura ").Append(GateRarityStyle.Label(wave.Boss.auraRarity))
+                .Append(", ").Append(wave.Boss.name).Append(")</color>");
     }
 
     private void AppendArena()

@@ -20105,7 +20105,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TopDownCameraFollow
   target: {fileID: 1987173375}
-  mode: 1
+  mode: 0
   thirdPerson: {fileID: 1650376318}
   toggleHotkey: 1
   pitch: 52
@@ -79242,9 +79242,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ArenaSelector
   arenas:
-  - {fileID: 1293211534}
-  - {fileID: 569771815}
-  - {fileID: 1928172442}
   - {fileID: 55186988}
   repeatPenalty: 0.2
   logPicks: 1
@@ -86723,9 +86720,9 @@ MonoBehaviour:
   confirmActionName: Player/Interact
   maxGatesPerRun: 3
   startInSafezone: 1
-  extractionPoint: {fileID: 864992485}
-  extractionPrefab: {fileID: 919132149155446097, guid: 3742ababbe2f309459453ca74860ef15, type: 3}
-  extractionColor: {r: 0.3, g: 0.85, b: 1, a: 1}
+  continuePoint: {fileID: 0}
+  continuePrefab: {fileID: 919132149155446097, guid: 3742ababbe2f309459453ca74860ef15, type: 3}
+  continueColor: {r: 0.95, g: 0.75, b: 0.3, a: 1}
   logEvents: 1
   debugReturnKey: 1
 --- !u!114 &1441237114
@@ -121538,6 +121535,7 @@ MonoBehaviour:
   gravity: -20
   turnSpeed: 720
   cameraRelative: 1
+  pushDeceleration: 22
   drawGizmos: 1
 --- !u!4 &1987173375 stripped
 Transform:

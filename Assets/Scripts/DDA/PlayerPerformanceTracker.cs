@@ -1,6 +1,7 @@
 using UnityEngine;
 
 // Merekap performa MC selama satu ronde untuk DDA: waktu, kill, damage, heal, dan berapa kali hampir mati.
+// Di boss floor juga lama pertarungan boss, damage yang diterima selama boss hidup, fase tercapai, dan knob DDA boss.
 // Rekap ditutup saat ronde bersih (DifficultyModel.Evaluate) atau saat MC mati (DifficultyModel.RegisterDeath).
 public class PlayerPerformanceTracker : MonoBehaviour
 {
@@ -11,6 +12,7 @@ public class PlayerPerformanceTracker : MonoBehaviour
 
     private WavePerformance current;
     private float startTime;
+    private BossController trackedBoss;
 
     public bool Recording { get; private set; }
 
@@ -51,6 +53,7 @@ public class PlayerPerformanceTracker : MonoBehaviour
             battle.EnemyDied += HandleEnemyDied;
 
         SupportBrain.AnyHealLanded += HandleSupportHeal;
+        BossController.Spawned += HandleBossSpawned;
 
         if (playerHealth != null)
         {
@@ -75,6 +78,7 @@ public class PlayerPerformanceTracker : MonoBehaviour
             battle.EnemyDied -= HandleEnemyDied;
 
         SupportBrain.AnyHealLanded -= HandleSupportHeal;
+        BossController.Spawned -= HandleBossSpawned;
 
         if (playerHealth != null)
         {
@@ -93,6 +97,45 @@ public class PlayerPerformanceTracker : MonoBehaviour
         // RoundStarted dipanggil sebelum musuh dimunculkan, jadi jumlah musuh dibaca setelah pertempuran berjalan.
         if (battle != null)
             current.enemyCount = Mathf.Max(current.enemyCount, battle.TotalCount);
+
+        SampleBoss();
+    }
+
+    // ---------- Boss ----------
+
+    private void HandleBossSpawned(BossController boss)
+    {
+        if (!Recording || boss == null)
+            return;
+
+        trackedBoss = boss;
+        current.bossName = boss.DisplayName;
+        current.bossDdaHealth = boss.DdaHealthMultiplier;
+        current.bossPhase = boss.Phase;
+        SampleBoss();
+    }
+
+    private bool BossFightActive => trackedBoss != null && !trackedBoss.Health.IsDead;
+
+    // Disalin tiap frame selama boss ada, karena objek boss bisa sudah hancur saat ronde ditutup.
+    private void SampleBoss()
+    {
+        if (trackedBoss == null)
+            return;
+
+        float end = trackedBoss.Health != null && trackedBoss.Health.IsDead ? trackedBoss.DeathTime : Time.time;
+        current.bossSeconds = Mathf.Max(0f, end - trackedBoss.SpawnTime);
+        current.bossPhase = Mathf.Max(current.bossPhase, trackedBoss.Phase);
+        current.bossKilled = trackedBoss.Health != null && trackedBoss.Health.IsDead;
+
+        BossBrain brain = trackedBoss.GetComponent<BossBrain>();
+
+        if (brain != null && brain.Tuning != null)
+        {
+            current.bossTelegraph = brain.TelegraphTime(brain.Tuning.slamTelegraph);
+            current.bossSummonBonus = brain.SummonBonus;
+            current.bossSummoned = brain.SummonedTotal;
+        }
     }
 
     private void HandleRunStarted()
@@ -119,6 +162,7 @@ public class PlayerPerformanceTracker : MonoBehaviour
         };
 
         startTime = Time.time;
+        trackedBoss = null;
         Recording = true;
     }
 
@@ -128,6 +172,14 @@ public class PlayerPerformanceTracker : MonoBehaviour
             return;
 
         current.damageTaken += amount;
+
+        if (BossFightActive)
+        {
+            current.bossDamageTaken += amount;
+
+            if (info.source != null && info.source == trackedBoss.gameObject)
+                current.bossDamageFromBoss += amount;
+        }
 
         float threshold = playerHealth.MaxHealth * NearDeathThreshold;
         float after = playerHealth.CurrentHealth;
@@ -186,6 +238,8 @@ public class PlayerPerformanceTracker : MonoBehaviour
 
     private void Close(bool died)
     {
+        SampleBoss();
+        trackedBoss = null;
         Recording = false;
 
         current.duration = Time.time - startTime;

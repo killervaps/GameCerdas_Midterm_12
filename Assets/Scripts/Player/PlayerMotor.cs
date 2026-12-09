@@ -22,6 +22,10 @@ public class PlayerMotor : MonoBehaviour
     [SerializeField] private float turnSpeed = 720f;
     [SerializeField] private bool cameraRelative = true;
 
+    [Header("Dorongan")]
+    // Perlambatan dorongan dari luar (gelombang boss), meter per detik per detik.
+    [SerializeField, Min(1f)] private float pushDeceleration = 22f;
+
     [Header("Debug")]
     [SerializeField] private bool drawGizmos = true;
 
@@ -31,6 +35,7 @@ public class PlayerMotor : MonoBehaviour
     private InputAction moveAction;
 
     private float verticalVelocity;
+    private Vector3 pushVelocity;
 
     // Kecepatan dari stat build, belum termasuk pengali sementara.
     public float MoveSpeed { get; private set; }
@@ -102,6 +107,15 @@ public class PlayerMotor : MonoBehaviour
         MoveDirection = Vector3.zero;
     }
 
+    // Dorongan sesaat dari luar (mis. gelombang boss). Hanya bidang XZ, melambat sendiri.
+    public void Push(Vector3 velocity)
+    {
+        velocity.y = 0f;
+
+        if (velocity.sqrMagnitude > pushVelocity.sqrMagnitude)
+            pushVelocity = velocity;
+    }
+
     public void SetMoveSpeed(float speed)
     {
         MoveSpeed = Mathf.Max(0f, speed);
@@ -133,7 +147,10 @@ public class PlayerMotor : MonoBehaviour
 
         Vector3 velocity =
             MoveDirection * EffectiveMoveSpeed +
+            pushVelocity +
             Vector3.up * verticalVelocity;
+
+        pushVelocity = Vector3.MoveTowards(pushVelocity, Vector3.zero, pushDeceleration * Time.deltaTime);
 
         controller.Move(velocity * Time.deltaTime);
 

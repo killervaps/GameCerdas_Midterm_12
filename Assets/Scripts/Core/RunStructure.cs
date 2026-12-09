@@ -8,12 +8,13 @@ public enum FloorType
     FinalBoss
 }
 
-// Satu floor di struktur run. Data boss per floor (BossData) menyusul saat boss punya data sendiri.
+// Satu floor di struktur run. Boss floor memakai BossData-nya, kosong = boss bawaan sesuai urutan boss floor.
 [Serializable]
 public class FloorDefinition
 {
     public FloorType floorType = FloorType.Normal;
     public StageType stage = StageType.Dungeon;
+    public BossData boss;
 
     public FloorDefinition()
     {
@@ -74,6 +75,29 @@ public class RunStructure : ScriptableObject
     public bool IsBoss(int floor)
     {
         return TypeOf(floor) != FloorType.Normal;
+    }
+
+    // Data boss floor ini. Null untuk floor biasa. Tanpa asset dipakai boss bawaan: boss floor pertama Divisor,
+    // berikutnya Multiplex, final boss SIGMA.
+    public BossData BossOf(int floor)
+    {
+        FloorDefinition definition = FloorAt(floor);
+
+        if (definition == null || !definition.IsBoss)
+            return null;
+
+        if (definition.boss != null)
+            return definition.boss;
+
+        int ordinal = 0;
+
+        for (int i = 1; i <= floor; i++)
+        {
+            if (TypeOf(i) == FloorType.Boss)
+                ordinal++;
+        }
+
+        return BossData.Fallback(ordinal, definition.floorType == FloorType.FinalBoss);
     }
 
     // Gate buff di Safezone sebelum floor ini.

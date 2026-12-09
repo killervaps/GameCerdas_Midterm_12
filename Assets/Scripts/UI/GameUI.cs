@@ -85,6 +85,7 @@ public class GameUI : MonoBehaviour
     private GoalIndicator goalIndicator;
     private EnemyGroupWaypoint enemyWaypoint;
     private ZoneIndicator zoneIndicator;
+    private BossHealthBar bossBar;
     private Minimap minimap;
     private ResultScreen result;
 
@@ -716,6 +717,9 @@ public class GameUI : MonoBehaviour
         // Penanda zona selalu tampil selama ronde Hold Zone.
         bool holdZone = runManager != null && runManager.CurrentObjective == ObjectiveType.HoldZone;
         zoneIndicator.SetVisible(inGame && !announcing && state == RunState.Battle && holdZone);
+        // Health bar boss hanya di boss floor. Isinya tampil sendiri selama ada boss hidup.
+        bool bossFloor = runManager != null && runManager.CurrentFloorType != FloorType.Normal;
+        bossBar.SetVisible(combat && bossFloor && !IsResultOpen);
         // Minimap hanya selama MC berada di dungeon. Di arena (boss floor) disembunyikan.
         minimap.SetVisible(combat && runManager != null && runManager.Mode == GameMode.Dungeon);
 
@@ -800,6 +804,7 @@ public class GameUI : MonoBehaviour
         zoneIndicator = CreateScreen<ZoneIndicator>("ZoneIndicator", false);
         hud = CreateScreen<HudPanel>("HUD", false);
         minimap = CreateScreen<Minimap>("Minimap", false);
+        bossBar = CreateScreen<BossHealthBar>("BossHealthBar", false);
         enemyPreview = CreateScreen<EnemyPreviewPanel>("EnemyPreview", false);
         gateModal = CreateScreen<GateInfoModal>("GateInfoModal", false);
         hints = CreateScreen<HintToast>("HintToast", false);

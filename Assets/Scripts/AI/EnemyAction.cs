@@ -35,5 +35,12 @@ public enum EnemyAction
 
     // Support
     Heal = 19,
-    FollowGroup = 20
+    FollowGroup = 20,
+
+    // Boss (serangan terkunci di atas pohon Guardian)
+    BossSlam = 21,
+    BossCharge = 22,
+    BossShockwave = 23,
+    BossSummon = 24,
+    PhaseShift = 25
 }

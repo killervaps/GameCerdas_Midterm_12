@@ -15,26 +15,37 @@ MonoBehaviour:
   floors:
   - floorType: 0
     stage: 0
+    boss: {fileID: 0}
   - floorType: 0
     stage: 0
+    boss: {fileID: 0}
   - floorType: 0
     stage: 0
+    boss: {fileID: 0}
   - floorType: 1
     stage: 1
+    boss: {fileID: 11400000, guid: 21e47102285002345beb2a980cba5eea, type: 2}
   - floorType: 0
     stage: 0
+    boss: {fileID: 0}
   - floorType: 0
     stage: 0
+    boss: {fileID: 0}
   - floorType: 0
     stage: 0
+    boss: {fileID: 0}
   - floorType: 1
     stage: 1
+    boss: {fileID: 11400000, guid: 61ad8dd02d7dab641a2f01664f61badd, type: 2}
   - floorType: 0
     stage: 0
+    boss: {fileID: 0}
   - floorType: 0
     stage: 0
+    boss: {fileID: 0}
   - floorType: 2
     stage: 1
-  extractionAfterFloors: 0400000008000000i
+    boss: {fileID: 11400000, guid: dab548f0d1ca5d74c8259d90cd990ddc, type: 2}
   buffGatesBeforeBossOnly: 1
+  buffGateAtStart: 1
   bossHealRatio: 0.6

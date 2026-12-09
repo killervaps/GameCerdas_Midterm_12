@@ -48,6 +48,9 @@ public class WaveData : ScriptableObject
     // Jenis floor di RunStructure (Normal, Boss, Final Boss). Classic3 selalu Normal.
     public FloorType FloorType { get; set; } = FloorType.Normal;
 
+    // Boss floor ini (dari RunStructure). Null di floor biasa dan di Debug Classic Run.
+    public BossData Boss { get; set; }
+
     public float BossStatMultiplier { get; set; } = 1f;
 
     public IReadOnlyList<WaveEntry> Entries => entries ?? System.Array.Empty<WaveEntry>();

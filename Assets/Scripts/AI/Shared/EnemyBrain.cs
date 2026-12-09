@@ -48,6 +48,9 @@ public abstract class EnemyBrain : MonoBehaviour, IEnemyBrain
 
     public virtual bool IsScanning => false;
 
+    // True selama aksi terkunci yang tidak boleh diselingi animasi kena hit (serangan khusus boss).
+    public virtual bool IsActionLocked => false;
+
     // Baris tambahan untuk label debug, mis. skor utility atau sisa cooldown.
     public virtual string DebugDetail => string.Empty;
 
