@@ -43,6 +43,9 @@ public class EnemyHealth : MonoBehaviour, IDamageable
     public bool IsDead =>
         CurrentHealth <= 0f;
 
+    // Kebal sementara (Phase Shift boss). Damage diabaikan seluruhnya.
+    public bool IsInvulnerable { get; set; }
+
     public float HealthRatio => maxHealth > 0f ? CurrentHealth / maxHealth : 0f;
 
     public Vector3 AimPoint => bodyCollider != null && bodyCollider.enabled
@@ -98,7 +101,7 @@ public class EnemyHealth : MonoBehaviour, IDamageable
 
     public float TakeDamage(DamageInfo info)
     {
-        if (IsDead)
+        if (IsDead || IsInvulnerable)
             return 0f;
 
         float finalDamage = DamageCalculator.Apply(info.rawAmount, defense);

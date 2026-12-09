@@ -8,6 +8,8 @@ using UnityEngine;
 //   Create Boss Data    membuat Boss_Floor4 (Divisor), Boss_Floor8 (Multiplex), Boss_Final (SIGMA) di Assets/Data/Boss
 //                       jika belum ada, lalu memasangnya ke setiap Run Structure: boss floor pertama Floor4, boss floor
 //                       berikutnya Floor8, final boss Final. Asset yang sudah ada tidak ditimpa (angka yang sudah diubah aman).
+//   Setup Boss Animator menambah state serangan boss (BossSlam, BossCharge, BossShockwave, BossRoar, BossRecover) dan
+//                       parameter BossActionSpeed ke Animator Guardian, membuat BossTuning, dan membaca timing klip.
 //   Validate Boss Animations  hanya membaca: pengaturan import klip boss (Humanoid, loop, root motion) dan isi Animator
 //                       Guardian. Hasil di Console dan dialog. Tidak ada yang diubah.
 public static class MathGateBossTools
@@ -94,6 +96,305 @@ public static class MathGateBossTools
 
             current = next;
         }
+    }
+
+    // ---------- Setup Animator boss ----------
+
+    private const string TuningFolder = BossFolder + "/Resources";
+    private const string TuningPath = TuningFolder + "/" + BossTuning.ResourcePath + ".asset";
+
+    private struct BossStateSpec
+    {
+        public string state;
+        public string clipPath;
+        public Vector3 position;
+    }
+
+    private static readonly BossStateSpec[] BossStates =
+    {
+        new BossStateSpec { state = BossAnimator.SlamState, clipPath = "Assets/Animations/JumpAttack.fbx", position = new Vector3(520f, -120f, 0f) },
+        new BossStateSpec { state = BossAnimator.ChargeState, clipPath = "Assets/Animations/Fast Run.fbx", position = new Vector3(520f, -50f, 0f) },
+        new BossStateSpec { state = BossAnimator.AreaState, clipPath = "Assets/Animations/Standing 2H Magic Area Attack 01.fbx", position = new Vector3(520f, 20f, 0f) },
+        new BossStateSpec { state = BossAnimator.RoarState, clipPath = "Assets/Animations/Standing Taunt Battlecry.fbx", position = new Vector3(520f, 90f, 0f) },
+        new BossStateSpec { state = BossAnimator.RecoverState, clipPath = "Assets/Animations/Orc Idle.fbx", position = new Vector3(520f, 160f, 0f) },
+    };
+
+    // Menambah state serangan boss ke base layer Enemy_Guardian.controller (tanpa transisi, BossBrain masuk dan keluar
+    // lewat CrossFade) dan parameter BossActionSpeed. State Guardian yang sudah ada (Locomotion, Attack, Hit, Death)
+    // tidak disentuh, jadi pukulan dan timing yang sudah diatur tetap. Guardian biasa tidak pernah masuk state boss.
+    // Lalu membuat BossTuning di Assets/Data/Boss/Resources jika belum ada, dan membaca kurva tinggi badan (RootT.y)
+    // klip JumpAttack untuk menentukan saat kaki lepas dan mendarat. Aman dijalankan ulang: state boss lama diganti.
+    [MenuItem("MathGate/Boss/Setup Boss Animator (state serangan + BossTuning)")]
+    public static void SetupBossAnimator()
+    {
+        AnimatorController controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(GuardianController);
+
+        if (controller == null)
+        {
+            EditorUtility.DisplayDialog("Setup Boss Animator", GuardianController + " tidak ditemukan. Buat dulu lewat " +
+                "MathGate > Create > Animator Controllers.", "OK");
+            return;
+        }
+
+        StringBuilder report = new StringBuilder();
+        report.Append("== Animator ").Append(controller.name).Append(" ==\n");
+
+        bool hasSpeed = false;
+
+        foreach (AnimatorControllerParameter parameter in controller.parameters)
+            hasSpeed |= parameter.name == BossAnimator.SpeedParameter;
+
+        if (!hasSpeed)
+        {
+            controller.AddParameter(new AnimatorControllerParameter
+            {
+                name = BossAnimator.SpeedParameter,
+                type = AnimatorControllerParameterType.Float,
+                defaultFloat = 1f
+            });
+            report.Append("Parameter ").Append(BossAnimator.SpeedParameter).Append(" ditambahkan\n");
+        }
+
+        AnimatorStateMachine machine = controller.layers[0].stateMachine;
+        bool writeDefaults = true;
+
+        foreach (ChildAnimatorState child in machine.states)
+        {
+            if (child.state.name == "Locomotion")
+                writeDefaults = child.state.writeDefaultValues;
+        }
+
+        foreach (ChildAnimatorState child in machine.states)
+        {
+            if (System.Array.IndexOf(BossAnimator.States, child.state.name) >= 0)
+                machine.RemoveState(child.state);
+        }
+
+        foreach (BossStateSpec spec in BossStates)
+        {
+            AnimationClip clip = LoadClip(spec.clipPath);
+            AnimatorState state = machine.AddState(spec.state, spec.position);
+            state.motion = clip;
+            state.speed = 1f;
+            state.speedParameter = BossAnimator.SpeedParameter;
+            state.speedParameterActive = true;
+            state.writeDefaultValues = writeDefaults;
+
+            report.Append(spec.state).Append(" <- ").Append(clip != null ? clip.name + " " + clip.length.ToString("0.00") + " s" : "KLIP TIDAK DITEMUKAN")
+                .Append('\n');
+        }
+
+        EditorUtility.SetDirty(controller);
+
+        // ---- BossTuning ----
+        EnsureFolder(TuningFolder);
+        BossTuning tuning = AssetDatabase.LoadAssetAtPath<BossTuning>(TuningPath);
+        bool created = tuning == null;
+
+        if (created)
+        {
+            tuning = ScriptableObject.CreateInstance<BossTuning>();
+            AssetDatabase.CreateAsset(tuning, TuningPath);
+        }
+
+        report.Append("\n== BossTuning ").Append(created ? "(baru) " : string.Empty).Append(TuningPath).Append(" ==\n");
+
+        // ---- Analisis klip ----
+        AnimationClip jump = LoadClip(BossStates[0].clipPath);
+        AnimationClip area = LoadClip(BossStates[2].clipPath);
+        bool jumpFound = AnalyzeJump(jump, out float takeoff, out float impact, report);
+        bool areaFound = AnalyzeLowPoint(area, out float release, report, "Magic Area: titik badan terendah (perkiraan saat menghantam)");
+
+        if (jumpFound || areaFound)
+        {
+            bool apply = created || EditorUtility.DisplayDialog("Setup Boss Animator",
+                "Pakai hasil analisis klip untuk BossTuning?\n" +
+                (jumpFound ? "JumpAttack lepas " + takeoff.ToString("0.00") + " s, mendarat " + impact.ToString("0.00") + " s (sekarang " +
+                             tuning.jumpTakeoffTime.ToString("0.00") + " / " + tuning.jumpImpactTime.ToString("0.00") + ")\n" : string.Empty) +
+                (areaFound ? "Magic Area menghantam " + release.ToString("0.00") + " s (sekarang " + tuning.areaReleaseTime.ToString("0.00") + ")\n" : string.Empty),
+                "Pakai", "Biarkan");
+
+            if (apply)
+            {
+                Undo.RecordObject(tuning, "Boss clip timing");
+
+                if (jumpFound)
+                {
+                    tuning.jumpTakeoffTime = takeoff;
+                    tuning.jumpImpactTime = impact;
+                }
+
+                if (areaFound)
+                    tuning.areaReleaseTime = release;
+
+                EditorUtility.SetDirty(tuning);
+                report.Append("Hasil analisis dipakai di BossTuning\n");
+            }
+        }
+
+        report.Append("Puncak teriakan Taunt Battlecry tidak bisa dibaca dari kurva, sekarang ").Append(tuning.roarPeakTime.ToString("0.00"))
+            .Append(" s. Setel roarPeakTime sambil memicu Phase Shift (Ctrl+5) di panel debug boss.\n");
+
+        AssetDatabase.SaveAssets();
+        Selection.activeObject = tuning;
+
+        Debug.Log("MathGateBossTools: setup Animator boss\n" + report);
+        EditorUtility.DisplayDialog("Setup Boss Animator", Shorten(report.ToString(), 1600), "OK");
+    }
+
+    private static AnimationClip LoadClip(string path)
+    {
+        foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(path))
+        {
+            if (asset is AnimationClip clip && !clip.name.StartsWith("__preview__"))
+                return clip;
+        }
+
+        return null;
+    }
+
+    private static AnimationCurve RootHeightCurve(AnimationClip clip)
+    {
+        if (clip == null)
+            return null;
+
+        foreach (EditorCurveBinding binding in AnimationUtility.GetCurveBindings(clip))
+        {
+            if (binding.propertyName == "RootT.y")
+                return AnimationUtility.GetEditorCurve(clip, binding);
+        }
+
+        return null;
+    }
+
+    // Saat kaki lepas = terakhir kali tinggi badan masih dekat posisi awal sebelum puncak lompatan. Saat mendarat =
+    // pertama kali tinggi badan kembali dekat posisi awal setelah puncak.
+    private static bool AnalyzeJump(AnimationClip clip, out float takeoff, out float impact, StringBuilder report)
+    {
+        takeoff = 0f;
+        impact = 0f;
+        AnimationCurve curve = RootHeightCurve(clip);
+
+        if (curve == null)
+        {
+            report.Append("JumpAttack: kurva RootT.y tidak ditemukan, timing tetap\n");
+            return false;
+        }
+
+        const float step = 1f / 60f;
+        int count = Mathf.Max(2, Mathf.CeilToInt(clip.length / step) + 1);
+        float[] heights = new float[count];
+        int apex = 0;
+
+        for (int i = 0; i < count; i++)
+        {
+            heights[i] = curve.Evaluate(Mathf.Min(clip.length, i * step));
+
+            if (heights[i] > heights[apex])
+                apex = i;
+        }
+
+        float ground = heights[0];
+        float rise = heights[apex] - ground;
+        report.Append("JumpAttack RootT.y: ").Append(Sparkline(heights, 48)).Append("  (puncak ").Append((apex * step).ToString("0.00"))
+            .Append(" s, naik ").Append(rise.ToString("0.00")).Append(" m)\n");
+
+        if (rise < 0.05f)
+        {
+            report.Append("JumpAttack: tidak terlihat lompatan di kurva, timing tetap\n");
+            return false;
+        }
+
+        float threshold = ground + rise * 0.12f;
+        int lift = 0;
+        int land = count - 1;
+
+        for (int i = apex; i >= 0; i--)
+        {
+            if (heights[i] <= threshold)
+            {
+                lift = i;
+                break;
+            }
+        }
+
+        for (int i = apex; i < count; i++)
+        {
+            if (heights[i] <= threshold)
+            {
+                land = i;
+                break;
+            }
+        }
+
+        takeoff = lift * step;
+        impact = land * step;
+        report.Append("JumpAttack: lepas ").Append(takeoff.ToString("0.00")).Append(" s, mendarat ").Append(impact.ToString("0.00"))
+            .Append(" s dari ").Append(clip.length.ToString("0.00")).Append(" s\n");
+        return impact > takeoff;
+    }
+
+    // Titik badan terendah di antara 20% dan 90% klip, perkiraan saat pukulan ke lantai.
+    private static bool AnalyzeLowPoint(AnimationClip clip, out float time, StringBuilder report, string label)
+    {
+        time = 0f;
+        AnimationCurve curve = RootHeightCurve(clip);
+
+        if (curve == null)
+        {
+            report.Append(label).Append(": kurva RootT.y tidak ditemukan\n");
+            return false;
+        }
+
+        const float step = 1f / 60f;
+        int count = Mathf.Max(2, Mathf.CeilToInt(clip.length / step) + 1);
+        float[] heights = new float[count];
+        int low = -1;
+
+        for (int i = 0; i < count; i++)
+        {
+            float t = Mathf.Min(clip.length, i * step);
+            heights[i] = curve.Evaluate(t);
+
+            if (t >= clip.length * 0.2f && t <= clip.length * 0.9f && (low < 0 || heights[i] < heights[low]))
+                low = i;
+        }
+
+        report.Append(label).Append(": ").Append(Sparkline(heights, 48));
+
+        if (low < 0)
+        {
+            report.Append(" tidak terbaca\n");
+            return false;
+        }
+
+        time = low * step;
+        report.Append("  ").Append(time.ToString("0.00")).Append(" s dari ").Append(clip.length.ToString("0.00")).Append(" s\n");
+        return true;
+    }
+
+    private static string Sparkline(float[] values, int width)
+    {
+        const string blocks = "▁▂▃▄▅▆▇█";
+        float min = float.MaxValue;
+        float max = float.MinValue;
+
+        foreach (float value in values)
+        {
+            min = Mathf.Min(min, value);
+            max = Mathf.Max(max, value);
+        }
+
+        StringBuilder line = new StringBuilder();
+
+        for (int i = 0; i < width; i++)
+        {
+            float value = values[Mathf.Min(values.Length - 1, i * values.Length / width)];
+            int level = max - min > 0.0001f ? Mathf.RoundToInt((value - min) / (max - min) * (blocks.Length - 1)) : 0;
+            line.Append(blocks[level]);
+        }
+
+        return line.ToString();
     }
 
     // ---------- Validasi animasi ----------

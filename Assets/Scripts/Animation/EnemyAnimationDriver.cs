@@ -91,6 +91,9 @@ public class EnemyAnimationDriver : MonoBehaviour
         if (animator == null || controller.Health.IsDead)
             return;
 
+        if (subscribedBrain != controller.Brain)
+            Resubscribe();
+
         Vector3 velocity = controller.Motor.Velocity;
         velocity.y = 0f;
 
@@ -112,6 +115,18 @@ public class EnemyAnimationDriver : MonoBehaviour
             lastSpecial = special;
             animator.SetInteger(AnimParams.SpecialHash, special);
         }
+    }
+
+    // Brain diganti saat runtime (boss). Event serangan dipindah ke brain baru.
+    private void Resubscribe()
+    {
+        if (subscribedBrain != null)
+            subscribedBrain.AttackPerformed -= HandleAttack;
+
+        subscribedBrain = controller.Brain;
+
+        if (subscribedBrain != null)
+            subscribedBrain.AttackPerformed += HandleAttack;
     }
 
     // Trigger aksi khusus brain (mis. Heal milik Support). Diabaikan jika Animator tidak punya parameter itu.
@@ -144,6 +159,9 @@ public class EnemyAnimationDriver : MonoBehaviour
     {
         // Aksi terkunci (windup, lunge) tidak diselingi animasi kena hit.
         if (animator == null || controller.Health.IsDead || lastSpecial != AnimParams.SpecialNone)
+            return;
+
+        if (controller.Brain != null && controller.Brain.IsActionLocked)
             return;
 
         if (Time.time < nextHitTime)

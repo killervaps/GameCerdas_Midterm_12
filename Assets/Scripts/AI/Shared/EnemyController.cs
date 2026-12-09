@@ -108,6 +108,24 @@ public class EnemyController : MonoBehaviour
         AttackTokens.Provider?.Release(this);
     }
 
+    // Mengganti brain saat runtime (boss: GuardianBrain diganti BossBrain). Brain lama dihancurkan di akhir frame.
+    // Driver animasi berlangganan ulang ke brain baru sendiri.
+    public void ReplaceBrain(EnemyBrain next)
+    {
+        if (next == null || next == Brain)
+            return;
+
+        EnemyBrain previous = Brain;
+        Brain = next;
+        next.Initialize(this);
+
+        if (previous != null)
+        {
+            previous.enabled = false;
+            Destroy(previous);
+        }
+    }
+
     private void Awake()
     {
         Health = GetComponent<EnemyHealth>();

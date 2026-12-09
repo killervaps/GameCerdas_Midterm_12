@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 84c8dc4c44e38934faaba87c892b51ee, type: 3}
+  m_Name: BossTuning
+  m_EditorClassIdentifier: Assembly-CSharp::BossTuning
+  firstAttackDelay: 3.5
+  afterSwingDelay: 0.45
+  slamTelegraph: 1.2
+  slamAirTime: 0.6
+  slamRadius: 3.5
+  slamMinRange: 2.5
+  slamMaxRange: 14
+  slamHeight: 2.6
+  slamDamage: 1.6
+  slamRecover: 0.7
+  slamRepeatTelegraph: 0.85
+  chargeTelegraph: 0.8
+  chargeTrackFraction: 0.55
+  chargeSpeed: 16
+  chargeMaxDistance: 22
+  chargeHitRadius: 0.75
+  chargeDamage: 1.4
+  chargeRecover: 1
+  chargeMinRange: 4
+  chargeRunAnimSpeed: 1.7
+  shockwaveWindup: 1.1
+  shockwaveRecover: 0.8
+  shockwaveSpeed: 8
+  shockwaveMaxRadius: 12
+  shockwaveThickness: 1
+  shockwaveGap: 45
+  shockwaveDamage: 1.1
+  summonMin: 2
+  summonMax: 3
+  summonMaxAlive: 5
+  summonTelegraph: 1
+  summonRecover: 0.6
+  phaseShiftImmune: 1.5
+  phaseShiftPushDelay: 0.6
+  phaseShiftPushRadius: 6
+  phaseShiftPushSpeed: 11
+  enrageSpeed: 1.3
+  enrageCooldown: 0.7
+  enrageSlamRepeats: 2
+  jumpTakeoffTime: 0.5666667
+  jumpImpactTime: 1.5000001
+  areaReleaseTime: 1.3833334
+  roarPeakTime: 1
+  blendIn: 0.12
+  blendOut: 0.25
+  dangerColor: {r: 1, g: 0.18, b: 0.12, a: 1}
+  safeColor: {r: 0.45, g: 1, b: 0.85, a: 1}
+  pushColor: {r: 1, g: 1, b: 1, a: 1}

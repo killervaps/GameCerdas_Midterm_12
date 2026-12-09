@@ -17,6 +17,8 @@ public enum PcgStream
     Decor = 8,
     // Pemilihan objective ronde dan keputusan acak di dalam objective.
     Objective = 9,
+    // Pilihan serangan boss dan posisi musuh panggilannya.
+    Boss = 10,
     Preview = 99
 }
 

@@ -412,6 +412,12 @@ public class PcgDebugPanel : MonoBehaviour
                 .Append(", skala ").Append(data.scale.ToString("0.0"))
                 .Append(boss.IsImmune ? ", <color=#ffffff>KEBAL</color>" : string.Empty)
                 .Append(boss.IsEnraged ? ", <color=#ff5050>ENRAGE</color>" : string.Empty);
+
+            BossBrain brain = BossBrain.Current;
+
+            if (brain != null)
+                Line("  BossBrain: ").Append(brain.DebugDetail);
+
             return;
         }
 

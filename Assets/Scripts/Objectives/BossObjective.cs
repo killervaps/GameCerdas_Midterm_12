@@ -12,9 +12,9 @@ public class BossSettings
 
 // Objective boss floor di arena: selesai saat boss mati. Musuh tambahan (komposisi wave) muncul seperti biasa;
 // yang masih hidup saat boss mati di-despawn ObjectiveRunner.
-// Boss = role dasar BossData (Guardian) yang diperbesar dan diperkuat, tanpa tint role, dengan BossController dan
-// BossAura. Dimunculkan lewat generate-and-test di area spawn arena sejauh mungkin dari MC. Anchor Guardian dipindah
-// ke pusat arena dengan leash seluas arena, lalu langsung diberi tahu posisi MC.
+// Boss = role dasar BossData (Guardian) yang diperbesar dan diperkuat, tanpa tint role, dengan BossController,
+// BossAura, dan BossBrain (menggantikan GuardianBrain). Dimunculkan lewat generate-and-test di area spawn arena sejauh
+// mungkin dari MC. Anchor dipindah ke pusat arena dengan leash seluas arena, lalu langsung diberi tahu posisi MC.
 public class BossObjective : IWaveObjective
 {
     private readonly BossSettings settings;
@@ -100,11 +100,15 @@ public class BossObjective : IWaveObjective
         context.Battle.Track(boss);
 
         EnemyController controller = boss.GetComponent<EnemyController>();
+        BossBrain brain = null;
 
         if (controller != null)
         {
             float floorStat = spawner.LastStatMultiplier;
             controller.ApplyStatMultipliers(floorStat * data.healthMultiplier, floorStat * data.damageMultiplier);
+
+            if (controller.Brain is GuardianBrain)
+                brain = BossBrain.Install(controller);
 
             if (controller.Brain is GuardianBrain guardian)
             {
@@ -124,6 +128,17 @@ public class BossObjective : IWaveObjective
         // Setelah stat diterapkan, supaya tint role (dipasang saat role data diterapkan) ikut dilepas.
         BossController bossController = boss.gameObject.AddComponent<BossController>();
         bossController.Setup(data, context.Round);
+
+        if (brain != null)
+        {
+            brain.Bind(bossController, new BossArena
+            {
+                Center = center,
+                Spawner = spawner,
+                Battle = context.Battle,
+                Random = PcgDirector.Stream(context.Round, PcgStream.Boss)
+            });
+        }
 
         Debug.Log("BossObjective: boss " + data.displayName + " (" + data.title + ") muncul, HP " + boss.MaxHealth.ToString("0") +
                   ", skala " + scale.ToString("0.0") + ", aura " + GateRarityStyle.Label(data.auraRarity) +

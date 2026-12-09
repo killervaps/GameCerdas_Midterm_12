@@ -1,7 +1,33 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// Data satu boss: nama, gelar, role dasar, ukuran, kekuatan, fase, dan warna aura.
+public enum BossAttackType
+{
+    GroundSlam,
+    Charge,
+    Shockwave,
+    Summon
+}
+
+// Satu serangan di daftar boss: mulai aktif di fase berapa dan bobot pilihannya.
+[Serializable]
+public class BossAttackEntry
+{
+    public BossAttackType type;
+    // Fase pertama (mulai 1) serangan ini boleh dipakai.
+    [Min(1)] public int fromPhase = 1;
+    [Min(0f)] public float weight = 1f;
+
+    public BossAttackEntry(BossAttackType type, int fromPhase, float weight)
+    {
+        this.type = type;
+        this.fromPhase = fromPhase;
+        this.weight = weight;
+    }
+}
+
+// Data satu boss: nama, gelar, role dasar, ukuran, kekuatan, fase, warna aura, dan daftar serangan per fase.
 // Boss tidak diberi tint role. Model tampil dengan warna aslinya, pembedanya aura berwarna rarity gate buff:
 // floor 4 Epik (ungu), floor 8 Legendaris (emas), final SIGMA (RGB berputar).
 // Dipasang per floor di RunStructure. Floor boss tanpa data memakai Fallback(): urutan boss floor menentukan isinya.
@@ -36,12 +62,34 @@ public class BossData : ScriptableObject
     // Jari-jari cincin aura di lantai (meter).
     [Min(0.3f)] public float auraRadius = 1.7f;
 
+    [Header("Serangan")]
+    // Serangan yang bisa dipilih BossBrain. Angka tiap serangan (telegraph, radius, damage) ada di BossTuning.
+    public BossAttackEntry[] attacks = DefaultAttacks();
+    // Jeda antar serangan khusus (detik). Di sela jeda boss mengejar dan memukul seperti Guardian.
+    [Min(0.5f)] public float attackCooldown = 2.6f;
+    // Fase mulai Enrage. -1 = otomatis (boss final di fase terakhir, boss lain tidak pernah), 0 = tidak pernah.
+    [Min(-1)] public int enragePhase = -1;
+
     [Header("Summon (dipakai serangan Summon)")]
     public EnemyRole[] addsRoles = { EnemyRole.Charger, EnemyRole.Shooter };
 
     public int PhaseCount => (phaseThresholds != null ? phaseThresholds.Length : 0) + 1;
 
     public Color AuraColor => GateRarityStyle.Color(auraRarity);
+
+    // Fase Enrage setelah aturan otomatis diterapkan. 0 = tidak pernah.
+    public int EnragePhase => enragePhase >= 0 ? enragePhase : isFinal ? PhaseCount : 0;
+
+    public static BossAttackEntry[] DefaultAttacks()
+    {
+        return new[]
+        {
+            new BossAttackEntry(BossAttackType.GroundSlam, 1, 1f),
+            new BossAttackEntry(BossAttackType.Charge, 1, 1f),
+            new BossAttackEntry(BossAttackType.Shockwave, 2, 1.2f),
+            new BossAttackEntry(BossAttackType.Summon, 2, 0.8f)
+        };
+    }
 
     // Fase (mulai 1) untuk rasio HP ini.
     public int PhaseFor(float healthRatio)
@@ -100,6 +148,9 @@ public class BossData : ScriptableObject
         data.auraRarity = GateRarity.Epic;
         data.auraRadius = 1.7f;
         data.addsRoles = new[] { EnemyRole.Charger, EnemyRole.Shooter };
+        data.attacks = DefaultAttacks();
+        data.attackCooldown = 2.8f;
+        data.enragePhase = -1;
     }
 
     // HP floor 8 = 1,6 x floor 4.
@@ -116,6 +167,9 @@ public class BossData : ScriptableObject
         data.auraRarity = GateRarity.Legendary;
         data.auraRadius = 1.7f;
         data.addsRoles = new[] { EnemyRole.Charger, EnemyRole.Shooter, EnemyRole.Support };
+        data.attacks = DefaultAttacks();
+        data.attackCooldown = 2.5f;
+        data.enragePhase = -1;
     }
 
     public static void ApplyFinal(BossData data)
@@ -131,6 +185,9 @@ public class BossData : ScriptableObject
         data.auraRarity = GateRarity.Sigma;
         data.auraRadius = 2f;
         data.addsRoles = new[] { EnemyRole.Charger, EnemyRole.Shooter, EnemyRole.Support };
+        data.attacks = DefaultAttacks();
+        data.attackCooldown = 2.3f;
+        data.enragePhase = -1;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
