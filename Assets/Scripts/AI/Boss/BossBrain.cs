@@ -62,10 +62,28 @@ public class BossBrain : GuardianBrain
     // Dimatikan dari panel debug supaya serangan bisa diuji satu per satu lewat tombol.
     public bool AutoAttack { get; set; } = true;
 
-    // Pengali durasi telegraph dan tambahan jumlah summon. 1 dan 0 = bawaan. Disiapkan untuk DDA.
-    public float TelegraphScale { get; set; } = 1f;
+    // Pengali durasi telegraph dari DDA: durasi Ground Slam DifficultyModel dibagi nilainya di BossTuning, serangan lain
+    // ikut berskala sama. Dibaca setiap serangan, jadi ganti mode DDA (F4) langsung berlaku. 1 = DDA mati.
+    public float TelegraphScale
+    {
+        get
+        {
+            DifficultyModel model = DifficultyModel.Current;
+            float seconds = model != null ? model.BossTelegraphSeconds : 0f;
+            return seconds > 0f && Tuning != null && Tuning.slamTelegraph > 0.01f ? seconds / Tuning.slamTelegraph : 1f;
+        }
+    }
 
-    public int SummonBonus { get; set; }
+    // Tambahan jumlah musuh Summon dari DDA.
+    public int SummonBonus => DifficultyModel.Current != null ? DifficultyModel.Current.BossSummonBonus : 0;
+
+    // Jumlah musuh yang sudah dipanggil boss ini (untuk CSV).
+    public int SummonedTotal { get; private set; }
+
+    public void RecordSummon(int count)
+    {
+        SummonedTotal += Mathf.Max(0, count);
+    }
 
     public BossMove CurrentMove => current;
 

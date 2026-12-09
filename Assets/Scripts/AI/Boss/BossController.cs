@@ -28,6 +28,9 @@ public class BossController : MonoBehaviour
 
     public bool IsFinal => Data != null && Data.isFinal;
 
+    // Pengali HP dari DDA saat boss dimunculkan (1 = DDA mati). Untuk debug dan CSV.
+    public float DdaHealthMultiplier { get; set; } = 1f;
+
     public bool IsImmune { get; set; }
 
     public bool IsEnraged { get; set; }

@@ -28,6 +28,23 @@ public struct WavePerformance
     // Jenis floor di RunStructure (Normal, Boss, FinalBoss). Evaluasi DDA tetap per floor, termasuk boss floor.
     public FloorType floorType;
 
+    // Pertarungan boss (kosong di floor biasa). Diisi dari BossController yang muncul selama ronde ini.
+    public string bossName;
+    // Detik dari boss muncul sampai boss mati, atau sampai ronde ditutup jika boss masih hidup (MC mati).
+    public float bossSeconds;
+    // Damage yang diterima MC selama boss hidup, dari semua sumber, dan bagian yang berasal dari boss sendiri.
+    public float bossDamageTaken;
+    public float bossDamageFromBoss;
+    public int bossPhase;
+    public bool bossKilled;
+    // Knob DDA boss yang dipakai: pengali HP saat muncul, durasi telegraph Ground Slam, tambahan summon.
+    public float bossDdaHealth;
+    public float bossTelegraph;
+    public int bossSummonBonus;
+    public int bossSummoned;
+
+    public bool HasBoss => !string.IsNullOrEmpty(bossName);
+
     // Hasil hitung, 0 sampai 1.
     public float hpScore;
     public float damageScore;

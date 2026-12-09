@@ -139,6 +139,12 @@ public class DdaDebugPanel : MonoBehaviour
                 .Append(", heal ").Append(Mathf.RoundToInt(model.HealRatio * 100f)).Append('%')
                 .Append(", token ").Append(model.MaxTokens)
                 .Append(", waypoint ").Append(model.WaypointDelay.ToString("0")).Append(" s\n");
+
+            int summon = model.BossSummonBonus;
+            builder.Append("Boss  HP x").Append(model.BossHealthMultiplier.ToString("0.00"))
+                .Append(", telegraph slam ").Append(model.BossTelegraphSeconds.ToString("0.00")).Append(" s")
+                .Append(", summon ").Append(summon >= 0 ? "+" : string.Empty).Append(summon).Append('\n');
+            lines++;
         }
         else
         {
@@ -184,6 +190,15 @@ public class DdaDebugPanel : MonoBehaviour
                 .Append(", ").Append(live.duration.ToString("0")).Append(" s")
                 .Append(", hampir mati ").Append(live.nearDeathCount);
             lines++;
+
+            if (live.HasBoss)
+            {
+                builder.Append("\n<color=#ff8080>Boss ").Append(live.bossName).Append("</color>  ")
+                    .Append(live.bossSeconds.ToString("0")).Append(" s, damage diterima ").Append(live.bossDamageTaken.ToString("0"))
+                    .Append(" (dari boss ").Append(live.bossDamageFromBoss.ToString("0")).Append("), fase ").Append(live.bossPhase)
+                    .Append(", summon ").Append(live.bossSummoned);
+                lines++;
+            }
         }
 
         // Komposisi ronde berikutnya sudah dibuat saat masuk Safezone, jadi mode baru baru terlihat setelah regenerate.

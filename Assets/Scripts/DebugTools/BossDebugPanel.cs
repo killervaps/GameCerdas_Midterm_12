@@ -123,6 +123,19 @@ public class BossDebugPanel : MonoBehaviour
         AppendAvailability(brain, BossAttackType.Summon);
         builder.Append(brain.SummonUsedThisPhase ? "<color=#888888>(summon fase ini sudah)</color>" : string.Empty).Append("</size>");
 
+        DifficultyModel dda = DifficultyModel.Current;
+        builder.Append("\n<size=11>DDA: ");
+
+        if (dda != null && dda.Active)
+            builder.Append("faktor ").Append(dda.Factor.ToString("0.00")).Append(", HP x").Append(boss.DdaHealthMultiplier.ToString("0.00"))
+                .Append(" (saat muncul), telegraph x").Append(brain.TelegraphScale.ToString("0.00"))
+                .Append(" (slam ").Append(brain.TelegraphTime(brain.Tuning.slamTelegraph).ToString("0.00")).Append(" s), summon ")
+                .Append(brain.SummonBonus >= 0 ? "+" : string.Empty).Append(brain.SummonBonus);
+        else
+            builder.Append("<color=#aaaaaa>mati, angka BossTuning dipakai apa adanya</color>");
+
+        builder.Append("</size>");
+
         string missing = brain.Anim != null ? brain.Anim.MissingReport() : "Animator tidak ditemukan";
         builder.Append("\n<size=11>Animator: ");
 

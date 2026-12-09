@@ -97,7 +97,8 @@ public class BossSummonMove : BossMove
             }
         }
 
-        Debug.Log("BossBrain: summon " + LastCount + " musuh", brain);
+        brain.RecordSummon(LastCount);
+        Debug.Log("BossBrain: summon " + LastCount + " musuh (DDA " + (brain.SummonBonus >= 0 ? "+" : string.Empty) + brain.SummonBonus + ")", brain);
 
         float peak = Tuning.roarPeakTime;
         brain.Anim.Continue(peak, peak + Tuning.summonRecover, Tuning.summonRecover);

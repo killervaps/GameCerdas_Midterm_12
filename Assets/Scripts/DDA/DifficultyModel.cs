@@ -14,7 +14,8 @@ public enum DdaMode
 
 // Dynamic Difficulty Adjustment.
 // Skor ronde dari HP akhir, damage, dan waktu dihaluskan dengan EMA, lalu faktor kesulitan digeser ke arah skor target.
-// Faktor mengatur jumlah musuh, jumlah item, heal antar ronde, dan batas token serangan AI.
+// Faktor mengatur jumlah musuh, jumlah item, heal antar ronde, batas token serangan AI, dan boss (HP, durasi
+// telegraph, jumlah summon).
 // PlayerPerformanceTracker memanggil Evaluate saat ronde bersih, sebelum ronde berikutnya disiapkan,
 // jadi komposisi musuh dan heal ronde berikutnya sudah memakai faktor baru.
 [DisallowMultipleComponent]
@@ -82,6 +83,19 @@ public class DifficultyModel : MonoBehaviour
     public float WaypointDelay => Active
         ? Mathf.Lerp(profile.waypointDelayAtMin, profile.waypointDelayAtMax, FactorT)
         : profile.waypointDelayOff;
+
+    // Pengali HP boss saat dimunculkan. Faktor tinggi = boss lebih tebal.
+    public float BossHealthMultiplier => Active ? Mathf.Lerp(profile.bossHealthAtMin, profile.bossHealthAtMax, FactorT) : 1f;
+
+    // Durasi telegraph Ground Slam (detik). 0 = mode Off, telegraph memakai nilai BossTuning.
+    public float BossTelegraphSeconds => Active ? Mathf.Lerp(profile.bossTelegraphAtMin, profile.bossTelegraphAtMax, FactorT) : 0f;
+
+    // Tambahan jumlah musuh Summon, mengikuti ambang yang sama dengan token.
+    public int BossSummonBonus =>
+        !Active ? 0 :
+        Factor < profile.lowThreshold ? profile.bossSummonBonusLow :
+        Factor > profile.highThreshold ? profile.bossSummonBonusHigh :
+        0;
 
     private float FactorT => Mathf.InverseLerp(profile.minFactor, profile.maxFactor, Factor);
 
@@ -337,11 +351,16 @@ public class DifficultyModel : MonoBehaviour
 
         int bonus = ItemBonus;
 
+        int summon = BossSummonBonus;
+
         return "musuh x" + EnemyMultiplier.ToString("0.00") +
                ", item " + (bonus >= 0 ? "+" : "") + bonus +
                ", heal " + Mathf.RoundToInt(HealRatio * 100f) + "%" +
                ", token " + MaxTokens +
-               waypoint;
+               waypoint +
+               ", boss HP x" + BossHealthMultiplier.ToString("0.00") +
+               " telegraph " + BossTelegraphSeconds.ToString("0.00") + " s" +
+               " summon " + (summon >= 0 ? "+" : "") + summon;
     }
 
     public static string DescribeScore(WavePerformance perf)

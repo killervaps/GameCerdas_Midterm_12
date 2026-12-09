@@ -101,11 +101,13 @@ public class BossObjective : IWaveObjective
 
         EnemyController controller = boss.GetComponent<EnemyController>();
         BossBrain brain = null;
+        // DDA: faktor tinggi = boss lebih tebal. Hanya HP, damage tetap.
+        float ddaHealth = DifficultyModel.Current != null ? DifficultyModel.Current.BossHealthMultiplier : 1f;
 
         if (controller != null)
         {
             float floorStat = spawner.LastStatMultiplier;
-            controller.ApplyStatMultipliers(floorStat * data.healthMultiplier, floorStat * data.damageMultiplier);
+            controller.ApplyStatMultipliers(floorStat * data.healthMultiplier * ddaHealth, floorStat * data.damageMultiplier);
 
             if (controller.Brain is GuardianBrain)
                 brain = BossBrain.Install(controller);
@@ -127,6 +129,7 @@ public class BossObjective : IWaveObjective
 
         // Setelah stat diterapkan, supaya tint role (dipasang saat role data diterapkan) ikut dilepas.
         BossController bossController = boss.gameObject.AddComponent<BossController>();
+        bossController.DdaHealthMultiplier = ddaHealth;
         bossController.Setup(data, context.Round);
 
         if (brain != null)
@@ -141,6 +144,7 @@ public class BossObjective : IWaveObjective
         }
 
         Debug.Log("BossObjective: boss " + data.displayName + " (" + data.title + ") muncul, HP " + boss.MaxHealth.ToString("0") +
+                  " (DDA x" + ddaHealth.ToString("0.00") + ")" +
                   ", skala " + scale.ToString("0.0") + ", aura " + GateRarityStyle.Label(data.auraRarity) +
                   ", fase " + data.PhaseCount, boss);
     }

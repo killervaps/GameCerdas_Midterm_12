@@ -10,7 +10,8 @@ public class DdaLogger : MonoBehaviour
 {
     private const string Header =
         "timestamp,seed,mode,round,duration,kills,damageTaken,hpEnd,nearDeath,score,smoothed," +
-        "factorBefore,factorAfter,enemyCount,itemBonus,healRatio,maxTokens,died,waypointDelay,objective,gameMode,supportHeals,floorType";
+        "factorBefore,factorAfter,enemyCount,itemBonus,healRatio,maxTokens,died,waypointDelay,objective,gameMode,supportHeals,floorType," +
+        "bossName,bossSeconds,bossDamageTaken,bossDamageFromBoss,bossPhase,bossKilled,bossHpDda,bossTelegraph,bossSummonBonus,bossSummoned";
 
     // Kosong = komponen di objek yang sama, lalu dicari di scene.
     [SerializeField] private DifficultyModel model;
@@ -80,6 +81,25 @@ public class DdaLogger : MonoBehaviour
             .Append(perf.mode).Append(',')
             .Append(perf.supportHeals.ToString(inv)).Append(',')
             .Append(perf.floorType);
+
+        // Kolom boss kosong di floor biasa.
+        if (perf.HasBoss)
+        {
+            line.Append(',').Append(perf.bossName.Replace(',', ' ')).Append(',')
+                .Append(perf.bossSeconds.ToString("0.00", inv)).Append(',')
+                .Append(perf.bossDamageTaken.ToString("0.0", inv)).Append(',')
+                .Append(perf.bossDamageFromBoss.ToString("0.0", inv)).Append(',')
+                .Append(perf.bossPhase.ToString(inv)).Append(',')
+                .Append(perf.bossKilled ? "1" : "0").Append(',')
+                .Append(perf.bossDdaHealth.ToString("0.000", inv)).Append(',')
+                .Append(perf.bossTelegraph.ToString("0.00", inv)).Append(',')
+                .Append(perf.bossSummonBonus.ToString(inv)).Append(',')
+                .Append(perf.bossSummoned.ToString(inv));
+        }
+        else
+        {
+            line.Append(",,,,,,,,,,");
+        }
 
         try
         {

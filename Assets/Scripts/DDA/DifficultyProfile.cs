@@ -65,6 +65,18 @@ public class DifficultyProfile : ScriptableObject
     // Dipakai saat mode DDA Off.
     [Min(0f)] public float waypointDelayOff = 20f;
 
+    [Header("Boss")]
+    // Pengali HP boss di faktor minimum dan maksimum, diterapkan saat boss muncul.
+    [Min(0.1f)] public float bossHealthAtMin = 0.85f;
+    [Min(0.1f)] public float bossHealthAtMax = 1.15f;
+    // Durasi telegraph Ground Slam (detik) di faktor minimum dan maksimum. Telegraph Charge dan Shockwave ikut
+    // berskala sama terhadap nilainya di BossTuning.
+    [Min(0.3f)] public float bossTelegraphAtMin = 1.3f;
+    [Min(0.3f)] public float bossTelegraphAtMax = 0.9f;
+    // Tambahan jumlah musuh Summon di bawah Low Threshold dan di atas High Threshold.
+    public int bossSummonBonusLow = -1;
+    public int bossSummonBonusHigh = 1;
+
     private void OnValidate()
     {
         maxFactor = Mathf.Max(maxFactor, minFactor);
