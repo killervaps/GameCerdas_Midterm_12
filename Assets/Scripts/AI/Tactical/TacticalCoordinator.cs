@@ -238,7 +238,7 @@ public class TacticalCoordinator : MonoBehaviour
         {
             enemy.IsZoneGuard = false;
 
-            if (enemy.Brain is GuardianBrain guardian && guardian.IsZoneAnchored)
+            if (enemy.Brain is GuardianBrain guardian && guardian.IsZoneAnchored && !guardian.IsPinned)
                 guardian.ClearAnchor();
         }
     }
@@ -249,7 +249,7 @@ public class TacticalCoordinator : MonoBehaviour
     {
         foreach (EnemyController enemy in registry)
         {
-            if (!(enemy.Brain is GuardianBrain guardian) || guardian.IsBodyguard || guardian.IsEnraged)
+            if (!(enemy.Brain is GuardianBrain guardian) || guardian.IsBodyguard || guardian.IsEnraged || guardian.IsPinned)
                 continue;
 
             EnemyController shooter = FindUnguardedShooter(enemy.transform.position);

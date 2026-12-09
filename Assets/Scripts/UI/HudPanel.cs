@@ -175,7 +175,7 @@ public class HudPanel : UIScreen
         UIKit.AddVertical(scoreColumn.gameObject, -4f, null, TextAnchor.MiddleLeft);
         scoreText = UIKit.UseDisplayFont(UIKit.CreateText("Value", scoreColumn, "0", 24f, UIKit.Accent, TextAlignmentOptions.Left, true));
         scoreText.textWrappingMode = TextWrappingModes.NoWrap;
-        scoreCaption = UIKit.CreateText("Caption", scoreColumn, "skor sementara", 14f, UIKit.TextMuted, TextAlignmentOptions.Left);
+        scoreCaption = UIKit.CreateText("Caption", scoreColumn, "skor", 14f, UIKit.TextMuted, TextAlignmentOptions.Left);
         scoreCaption.textWrappingMode = TextWrappingModes.NoWrap;
 
         TextMeshProUGUI pauseHint = UIKit.CreateText("PauseHint", strip.transform, "<b>[Esc]</b> Jeda", 15f, UIKit.TextMuted, TextAlignmentOptions.Center);
@@ -537,10 +537,10 @@ public class HudPanel : UIScreen
         RunManager run = ui.Run;
         bool endless = run != null && run.IsEndless;
         bool boss = wave != null && wave.IsBossWave;
-        string title = endless ? (boss ? "BOSS WAVE " : "WAVE ") + round : "RONDE " + round;
+        string title = endless ? (boss ? "BOSS FLOOR " : "FLOOR ") + round : "RONDE " + round;
 
         UIKit.SetStamp(bannerStamp, bannerTitle, title, boss ? UIKit.TradeOff : UIKit.Cream);
-        bannerFinal.gameObject.SetActive(!endless && totalRounds > 0 && round >= totalRounds);
+        bannerFinal.gameObject.SetActive(totalRounds > 0 && round >= totalRounds);
 
         UIKit.ClearChildren(bannerTokens);
         bool anyEnemy = false;
@@ -819,7 +819,7 @@ public class HudPanel : UIScreen
         return false;
     }
 
-    // Skor sementara (Unbanked). Skor yang sudah aman ditulis kecil di keterangan jika ada.
+    // Skor Aura run ini. Diamankan otomatis saat run berakhir (menang, mati, atau keluar).
     private void RefreshScore()
     {
         AuraScore aura = AuraScore.Current;
@@ -830,17 +830,18 @@ public class HudPanel : UIScreen
         if (aura == null)
             return;
 
-        scoreText.text = aura.Unbanked.ToString("N0");
-        scoreCaption.text = aura.Banked > 0 ? "sementara  |  aman " + aura.Banked.ToString("N0") : "skor sementara";
+        scoreText.text = aura.Final.ToString("N0");
+        scoreCaption.text = "skor";
     }
 
     // Token ronde: sudah lewat = slate, sekarang = krem besar dan miring, belum = sumur redup.
-    // Endless: label "Wave" dan satu token berisi nomor wave sekarang.
+    // Run utama: label "Floor", satu token nomor floor sekarang (merah di boss floor), lalu "/ 11".
+    // Peta run lengkap ada di Safezone dan menu jeda (RunMapStrip).
     private void RefreshRoundTokens(RunManager run)
     {
         bool endless = run.IsEndless;
-        int total = endless ? 0 : Mathf.Max(1, run.TotalRounds);
-        int current = endless ? Mathf.Max(1, run.CurrentRound) : Mathf.Clamp(run.CurrentRound, 1, total);
+        int total = Mathf.Max(1, run.TotalRounds);
+        int current = Mathf.Clamp(run.CurrentRound, 1, total);
 
         if (current == shownRound && total == shownTotalRounds)
             return;
@@ -848,13 +849,14 @@ public class HudPanel : UIScreen
         shownRound = current;
         shownTotalRounds = total;
         UIKit.ClearChildren(roundTokens);
-        roundLabel.text = endless ? "Wave" : "Ronde";
+        roundLabel.text = endless ? "Floor" : "Ronde";
 
         if (endless)
         {
-            Color fill = run.IsBossWave ? UIKit.TradeOff : UIKit.Cream;
-            Image wave = UIKit.CreateToken("Wave", roundTokens, 40f, fill, current.ToString(), out _);
+            Color fill = run.CurrentStage == StageType.BossArena ? UIKit.TradeOff : UIKit.Cream;
+            Image wave = UIKit.CreateToken("Floor", roundTokens, 40f, fill, current.ToString(), out _);
             wave.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -6f);
+            UIKit.CreateText("Total", roundTokens, "/ " + total, 22f, UIKit.TextMuted, TMPro.TextAlignmentOptions.Left, true);
             return;
         }
 
@@ -899,10 +901,6 @@ public class HudPanel : UIScreen
             case RunState.Defeat:
                 text = "Kalah";
                 fill = UIKit.TradeOff;
-                break;
-            case RunState.Extracted:
-                text = "Ekstraksi";
-                fill = UIKit.Accent;
                 break;
             default:
                 text = null;

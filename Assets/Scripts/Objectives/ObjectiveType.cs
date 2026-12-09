@@ -6,7 +6,9 @@ public enum ObjectiveType
     // Bertahan sampai waktu habis.
     Survival,
     // Kuasai zona sampai progres penuh.
-    HoldZone
+    HoldZone,
+    // Boss floor di arena: kalahkan boss.
+    Boss
 }
 
 // Teks objective untuk HUD, preview Safezone, dan panel debug.
@@ -18,6 +20,7 @@ public static class ObjectiveInfo
         {
             case ObjectiveType.Survival: return "Bertahan";
             case ObjectiveType.HoldZone: return "Rebut Zona";
+            case ObjectiveType.Boss: return "Boss";
             default: return "Basmi";
         }
     }
@@ -28,6 +31,7 @@ public static class ObjectiveInfo
         {
             case ObjectiveType.Survival: return "Bertahan sampai waktu habis";
             case ObjectiveType.HoldZone: return "Kuasai zona sampai 100%";
+            case ObjectiveType.Boss: return "Kalahkan boss di arena";
             default: return "Habisi semua Brainrot";
         }
     }

@@ -1,12 +1,13 @@
 using System;
 using UnityEngine;
 
-// Profil komposisi musuh per wave untuk run Endless. Classic 3 ronde tetap memakai profil buatan tangan di RunManager.
+// Profil komposisi musuh per floor untuk run utama. Classic 3 ronde tetap memakai profil buatan tangan di RunManager.
 //   Jumlah dasar  round(Base Start + Linear Growth x (wave - 1)) sampai Linear Until, lalu x Late Growth per wave.
+//                 Run 11 floor memakai Linear Until 8: linear sampai floor 7, floor 9-10 naik x1,2 per floor.
 //   Role          Charger sejak wave 1, Shooter sejak Shooter From, Guardian sejak Guardian From
 //                 (maks Guardian Max, maks Guardian Max Late sejak Guardian Late From), Support sejak Support From.
-//   Boss wave     tiap Boss Every wave. Objective selalu Exterminate, minimal satu Guardian supaya Boss Room terisi,
-//                 musuh di titik Boss Room lebih kuat, dan skor wave itu dikali.
+//   Boss floor    ditentukan RunStructure. Musuh tambahan di arena boss = jumlah dasar x Boss Adds Ratio,
+//                 dan skor floor itu dikali.
 //   Batas         setelah dikali pengali Mode Dungeon dan faktor DDA (di RunManager), jumlah musuh dibatasi
 //                 Max Enemies Per Wave. Kelebihannya diubah menjadi pengali HP dan damage semua musuh wave itu.
 [Serializable]
@@ -39,17 +40,12 @@ public class WaveGenerator
     // Pengali HP dan damage per musuh kelebihan: 1 + nilai ini x kelebihan.
     [Min(0f)] public float excessStatPerEnemy = 0.08f;
 
-    [Header("Boss Wave")]
-    // 0 = tanpa boss wave.
-    [Min(0)] public int bossEvery = 6;
-    // Pengali HP dan damage musuh di titik Boss Room pada boss wave.
+    [Header("Boss Floor")]
+    // Jumlah musuh tambahan di boss floor terhadap jumlah dasar floor itu.
+    [Range(0f, 1f)] public float bossAddsRatio = 0.5f;
+    // Pengali HP dan damage musuh di titik Boss Room pada boss floor (cadangan jika boss floor memakai dungeon).
     [Min(1f)] public float bossStatMultiplier = 1.5f;
     [Min(1f)] public float bossScoreMultiplier = 2f;
-
-    public bool IsBossWave(int wave)
-    {
-        return bossEvery > 0 && wave > 0 && wave % bossEvery == 0;
-    }
 
     public int BaseCount(int wave)
     {
@@ -62,19 +58,23 @@ public class WaveGenerator
         return Mathf.Max(1, Mathf.RoundToInt(atLimit * Mathf.Pow(lateGrowth, wave - linearUntil)));
     }
 
-    public EnemyRoundProfile ProfileFor(int wave)
+    public EnemyRoundProfile ProfileFor(int wave, bool boss)
     {
         int count = BaseCount(wave);
-        bool boss = IsBossWave(wave);
+
+        if (boss)
+            count = Mathf.Max(1, Mathf.RoundToInt(count * bossAddsRatio));
+
         int guardians = wave >= guardianFrom ? (wave >= guardianLateFrom ? guardianMaxLate : guardianMax) : 0;
 
         EnemySpawnEntry charger = new EnemySpawnEntry(EnemyRole.Charger, chargerWeight, 1, count);
         EnemySpawnEntry shooter = new EnemySpawnEntry(EnemyRole.Shooter, shooterWeight, 0, wave >= shooterFrom ? count : 0);
-        EnemySpawnEntry guardian = new EnemySpawnEntry(EnemyRole.Guardian, guardianWeight, boss && guardians > 0 ? 1 : 0, guardians);
+        // Boss floor: boss sendiri sudah Guardian, jadi musuh tambahan tanpa Guardian.
+        EnemySpawnEntry guardian = new EnemySpawnEntry(EnemyRole.Guardian, guardianWeight, 0, boss ? 0 : guardians);
         int supports = wave >= supportFrom ? (wave >= guardianLateFrom ? supportMaxLate : supportMax) : 0;
         EnemySpawnEntry support = new EnemySpawnEntry(EnemyRole.Support, supportWeight, wave == supportFrom && supports > 0 ? 1 : 0, supports);
 
-        return new EnemyRoundProfile((boss ? "Boss Wave " : "Wave ") + wave, count, count, charger, shooter, guardian, support);
+        return new EnemyRoundProfile((boss ? "Boss Floor " : "Floor ") + wave, count, count, charger, shooter, guardian, support);
     }
 
     // Kelebihan jumlah musuh dijadikan pengali stat. Profil diubah langsung, jadi kirim salinan (Scaled).

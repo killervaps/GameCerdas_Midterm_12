@@ -34,6 +34,7 @@ public class GuardianBrain : EnemyBrain
     private bool hasInterposePoint;
     // Lebih dari 0 selama Hold Zone: leash diganti radius zona + jarak tambahan.
     private float zoneLeash;
+    private bool pinned;
 
     public override string BrainName => "BT/Guardian";
 
@@ -139,12 +140,31 @@ public class GuardianBrain : EnemyBrain
         anchor = staticAnchor;
         anchorHealth = null;
         zoneLeash = 0f;
+        pinned = false;
     }
+
+    // Boss arena: anchor tetap = pusat arena, leash = seluruh arena. Tidak dilepas aturan zona dan tidak dipasangkan
+    // sebagai bodyguard Shooter.
+    public void PinAnchor(Transform center, float leash)
+    {
+        if (center == null)
+            return;
+
+        anchor = center;
+        anchorHealth = null;
+        zoneLeash = Mathf.Max(0.5f, leash);
+        pinned = true;
+        enraged = false;
+        returning = false;
+    }
+
+    // Anchor dipasang permanen (boss arena).
+    public bool IsPinned => pinned;
 
     // Hold Zone: anchor = pusat zona, leash = radius zona + jarak tambahan. Dipasang TacticalCoordinator.
     public void SetZoneAnchor(Transform zoneCenter, float leash)
     {
-        if (zoneCenter == null || enraged || (anchor == zoneCenter && Mathf.Approximately(zoneLeash, leash)))
+        if (zoneCenter == null || enraged || pinned || (anchor == zoneCenter && Mathf.Approximately(zoneLeash, leash)))
             return;
 
         anchor = zoneCenter;

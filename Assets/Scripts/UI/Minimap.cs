@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-// Minimap Mode Dungeon (utara tetap, fog of war).
+// Minimap Mode Dungeon (ikut arah kamera, fog of war).
 //   - Peta digambar dari DungeonGenerator.Grid ke Texture2D, 1 piksel per sel dengan filter Point, lalu dibesarkan di UI.
 //     Tekstur dibuat ulang setiap dungeon baru (grid baru).
 //   - Peta lokal di kanan atas: kotak tetap berisi sekitar Cells Across sel di sekitar MC. Peta bergeser supaya MC di
@@ -90,8 +90,6 @@ public class Minimap : UIScreen
         public RectTransform viewport;
         // Wadah peta + ikon yang diputar sesuai yaw kamera top-down.
         public RectTransform rotator;
-        // Token "U" di tepi viewport yang menunjuk utara dunia (+Z).
-        public RectTransform north;
         public RawImage map;
         public readonly RectTransform[] layers = new RectTransform[KindCount];
         public readonly List<RectTransform>[] pools = new List<RectTransform>[KindCount];
@@ -140,7 +138,7 @@ public class Minimap : UIScreen
         float frameSize = mapSize + FramePadding * 2f;
         UIKit.Place(frame, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-screenMargin.x, -screenMargin.y), new Vector2(frameSize, frameSize));
 
-        localView = CreateView(frame, new Vector2(mapSize, mapSize), 26f);
+        localView = CreateView(frame, new Vector2(mapSize, mapSize));
 
         Image tab = UIKit.CreateFreeStamp("Tab", frame, "Peta", 18f, UIKit.Cream, -4f, out _);
         PlaceTab(tab.rectTransform, new Vector2(0f, 1f), new Vector2(-8f, 4f));
@@ -175,7 +173,7 @@ public class Minimap : UIScreen
 
         const float legendHeight = 64f;
         Vector2 viewSize = expandedSize - new Vector2(56f, 56f + legendHeight);
-        fullView = CreateView(expandedRoot, viewSize, 32f);
+        fullView = CreateView(expandedRoot, viewSize);
         fullView.viewport.anchoredPosition = new Vector2(0f, legendHeight * 0.5f);
 
         TextMeshProUGUI legend = UIKit.CreateText("Legend", expandedRoot,
@@ -186,14 +184,14 @@ public class Minimap : UIScreen
             "<color=#f4f1e8>■</color> vault   " +
             "<color=" + UIKit.AccentHex + ">○</color> Goal   " +
             "<color=#ffcc33>○</color> zona\n" +
-            "<color=" + UIKit.MutedHex + ">U = utara. Atas peta = atas layar. Area gelap belum dijelajahi.   M atau Esc untuk menutup.</color>",
+            "<color=" + UIKit.MutedHex + ">Atas peta = atas layar. Area gelap belum dijelajahi.   M atau Esc untuk menutup.</color>",
             17f, UIKit.Text, TextAlignmentOptions.Center);
         UIKit.Place(legend.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(expandedSize.x - 56f, legendHeight));
 
         SetExpandedImmediate(false);
     }
 
-    private MapView CreateView(RectTransform parent, Vector2 size, float northSize)
+    private MapView CreateView(RectTransform parent, Vector2 size)
     {
         MapView view = new MapView();
 
@@ -208,13 +206,6 @@ public class Minimap : UIScreen
         view.rotator = UIKit.CreateRect("Rotator", view.viewport);
         view.rotator.anchorMin = view.rotator.anchorMax = new Vector2(0.5f, 0.5f);
         view.rotator.sizeDelta = Vector2.zero;
-
-        // Token utara di luar viewport (saudara viewport, jadi tidak terpotong masker).
-        Image north = UIKit.CreateToken("North", parent, northSize, UIKit.PanelLight, "U", out TextMeshProUGUI northLabel);
-        northLabel.color = UIKit.Text;
-        view.north = north.rectTransform;
-        view.north.anchorMin = view.north.anchorMax = new Vector2(0.5f, 0.5f);
-        view.north.sizeDelta = new Vector2(northSize, northSize);
 
         RectTransform mapRect = UIKit.CreateRect("Map", view.rotator);
         mapRect.anchorMin = mapRect.anchorMax = new Vector2(0.5f, 0.5f);
@@ -637,13 +628,6 @@ public class Minimap : UIScreen
         view.rotator.localRotation = Quaternion.Euler(0f, 0f, yaw);
         view.map.rectTransform.sizeDelta = new Vector2(width * cellPixels, height * cellPixels);
         view.map.rectTransform.anchoredPosition = -centerCell * cellPixels;
-
-        // Token U di tepi viewport, searah utara dunia (+Z) setelah diputar.
-        float radians = yaw * Mathf.Deg2Rad;
-        Vector2 northDirection = new Vector2(-Mathf.Sin(radians), Mathf.Cos(radians));
-        Vector2 half = view.viewport.rect.size * 0.5f;
-        float edge = Mathf.Min(half.x / Mathf.Max(0.001f, Mathf.Abs(northDirection.x)), half.y / Mathf.Max(0.001f, Mathf.Abs(northDirection.y)));
-        view.north.anchoredPosition = view.viewport.anchoredPosition + northDirection * edge;
 
         System.Array.Clear(view.used, 0, KindCount);
 

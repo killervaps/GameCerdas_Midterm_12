@@ -17,6 +17,8 @@ public class EnemyPreviewPanel : UIScreen
     private ThreatMeter meter;
     private RectTransform card;
     private RectTransform host;
+    private RectTransform runMap;
+    private TextMeshProUGUI runMapCaption;
 
     private MathGateData compareGate;
 
@@ -37,6 +39,10 @@ public class EnemyPreviewPanel : UIScreen
             UIKit.FitHeight(panel.gameObject);
             host = card;
         }
+
+        // Peta run 11 floor di atas preview: posisi MC sekarang dan letak boss floor.
+        runMapCaption = UIKit.CreateText("RunMapCaption", host, "Peta run", 18f, UIKit.TextMuted, TextAlignmentOptions.Left, true);
+        runMap = RunMapStrip.Create(host, "RunMap");
 
         title = UIKit.CreateText("Title", host, "Musuh berikutnya", 20f, UIKit.TextMuted, TextAlignmentOptions.Left, true);
 
@@ -94,10 +100,16 @@ public class EnemyPreviewPanel : UIScreen
         RunManager run = ui.Run;
         WaveData wave = CurrentWave();
 
+        // Kartu HUD 330 px dikurangi padding 18 + 18.
+        RunMapStrip.Refresh(runMap, run, 24f, 290f);
+        runMapCaption.gameObject.SetActive(runMap.gameObject.activeSelf);
+
+        // Run utama: "Musuh floor 4/11  BOSS". Dibuat pendek supaya muat satu baris di kartu HUD.
         title.text = run != null && run.CurrentRound > 0
-            ? "Musuh berikutnya" + (run.IsEndless ? "  " + run.RoundLabel(run.CurrentRound) : string.Empty) +
+            ? (run.IsEndless ? "Musuh floor " + run.CurrentRound + "/" + run.TotalRounds : "Musuh berikutnya") +
               (run.IsFinalRound || (wave != null && wave.IsBossWave)
-                  ? "  <color=" + UIKit.TradeOffHex + ">" + (run.IsEndless ? "BOSS" : "FINAL") + "</color>"
+                  ? "  <color=" + UIKit.TradeOffHex + ">" +
+                    (!run.IsEndless ? "FINAL" : run.CurrentFloorType == FloorType.FinalBoss ? "FINAL BOSS" : "BOSS") + "</color>"
                   : string.Empty)
             : "Musuh berikutnya";
 

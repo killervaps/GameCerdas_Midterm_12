@@ -25,6 +25,8 @@ public struct WavePerformance
     public bool died;
     // Heal Support yang berhasil diterapkan ke musuh selama ronde ini (untuk laporan, tidak masuk skor).
     public int supportHeals;
+    // Jenis floor di RunStructure (Normal, Boss, FinalBoss). Evaluasi DDA tetap per floor, termasuk boss floor.
+    public FloorType floorType;
 
     // Hasil hitung, 0 sampai 1.
     public float hpScore;

@@ -148,8 +148,16 @@ public class GoalIndicator : UIScreen
         UIKit.SetBarFill(promptFill, 0f);
     }
 
-    // extraction = portal Ekstraksi di Safezone (Endless), teks dan catatannya berbeda dengan portal Goal.
-    private void UpdatePrompt(DungeonGoalPortal portal, bool extraction)
+    private enum PromptKind
+    {
+        // Portal Goal dungeon atau portal keluar arena boss.
+        Goal,
+        // Portal Lanjut di Safezone.
+        Continue
+    }
+
+    // Teks dan catatan kartu "Tahan E" berbeda per jenis portal.
+    private void UpdatePrompt(DungeonGoalPortal portal, PromptKind kind)
     {
         bool show = portal != null && portal.PlayerInRange;
         promptGroup.alpha = Mathf.MoveTowards(promptGroup.alpha, show ? 1f : 0f, 8f * Time.unscaledDeltaTime);
@@ -158,28 +166,23 @@ public class GoalIndicator : UIScreen
             return;
 
         float progress = portal.ConfirmProgress;
-        string action = extraction ? "ekstraksi" : "kembali ke Safezone";
+        RunManager run = ui.Run;
+        // Portal Goal langsung membawa ke floor berikutnya. Safezone hanya jika floor berikutnya membuka gate buff.
+        string action = kind == PromptKind.Continue ? "turun ke " + (ui.GateRoom != null ? ui.GateRoom.ContinueLabel : "floor berikutnya")
+            : run != null && !run.GoalLeadsToSafezone ? "turun ke " + run.RoundLabel(run.CurrentRound + 1)
+            : "kembali ke Safezone";
         UIKit.SetBarFill(promptFill, progress);
         ControlGlyphs.Apply(promptText);
         promptText.text = progress > 0.01f
-            ? (extraction ? "Ekstraksi... <b>" : "Kembali ke Safezone... <b>") + Mathf.RoundToInt(progress * 100f) + "%</b>"
+            ? char.ToUpperInvariant(action[0]) + action.Substring(1) + "... <b>" + Mathf.RoundToInt(progress * 100f) + "%</b>"
             : "Tahan <b>" + ControlHints.Glyph(PadAction.Interact) + "</b> untuk " + action;
         ControlHints.StyleCap(promptKeyCap, promptKeyLabel, PadAction.Interact);
 
         string note = string.Empty;
+        DungeonVault vault = kind == PromptKind.Goal ? DungeonVault.Active : null;
 
-        if (extraction)
-        {
-            AuraScore aura = AuraScore.Current;
-            note = "Run berakhir di sini." + (aura != null ? " Skor sementara " + aura.Unbanked.ToString("N0") + " diamankan." : string.Empty);
-        }
-        else
-        {
-            DungeonVault vault = DungeonVault.Active;
-
-            if (vault != null && vault.State != VaultState.Looted)
-                note = "Vault belum dibuka. Hadiahnya hilang jika ronde diakhiri.";
-        }
+        if (vault != null && vault.State != VaultState.Looted)
+            note = "Vault belum dibuka. Hadiahnya hilang jika floor diakhiri.";
 
         promptNote.text = note;
         bool hasNote = note.Length > 0;
@@ -270,12 +273,13 @@ public class GoalIndicator : UIScreen
         DungeonGoalPortal portal = ui.Run != null ? ui.Run.OpenPortal : null;
         PlayerHealth player = PlayerHealth.Current;
 
-        // Di Safezone portal Ekstraksi hanya memakai kartu "Tahan E". Letaknya di samping gate, jadi tanpa penanda arah.
-        DungeonGoalPortal extraction = portal == null && ui.State == RunState.Preparing && ui.GateRoom != null
-            ? ui.GateRoom.ExtractionPortal
-            : null;
+        // Di Safezone portal Lanjut hanya memakai kartu "Tahan E". Letaknya di samping gate, jadi tanpa penanda arah.
+        bool safezone = portal == null && ui.State == RunState.Preparing && ui.GateRoom != null;
 
-        UpdatePrompt(portal != null ? portal : extraction, extraction != null);
+        if (portal != null)
+            UpdatePrompt(portal, PromptKind.Goal);
+        else
+            UpdatePrompt(safezone ? ui.GateRoom.ContinuePortal : null, PromptKind.Continue);
 
         if (cam == null || !cam.isActiveAndEnabled)
             cam = Camera.main;

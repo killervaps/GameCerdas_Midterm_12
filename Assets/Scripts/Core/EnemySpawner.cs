@@ -138,6 +138,16 @@ public class EnemySpawner : MonoBehaviour
         return GetPrefab(role) != null;
     }
 
+    // Pengali stat wave terakhir (Endless), dipakai objective untuk memperkuat musuh yang dimunculkan sendiri.
+    public float LastStatMultiplier => lastStatMultiplier;
+
+    // Dipakai BossObjective: boss arena dihitung sebagai boss (skor Aura, debug) walau tidak muncul di titik wajib.
+    public void MarkBoss(EnemyHealth enemy)
+    {
+        if (enemy != null)
+            bosses.Add(enemy);
+    }
+
     // Musuh boss: dimunculkan di titik wajib role-nya (Boss Room dungeon).
     public bool IsBoss(EnemyHealth enemy)
     {

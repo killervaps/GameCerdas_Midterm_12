@@ -45,6 +45,9 @@ public class WaveData : ScriptableObject
     // Endless: boss wave. Musuh di titik Boss Room mendapat Boss Stat Multiplier tambahan.
     public bool IsBossWave { get; set; }
 
+    // Jenis floor di RunStructure (Normal, Boss, Final Boss). Classic3 selalu Normal.
+    public FloorType FloorType { get; set; } = FloorType.Normal;
+
     public float BossStatMultiplier { get; set; } = 1f;
 
     public IReadOnlyList<WaveEntry> Entries => entries ?? System.Array.Empty<WaveEntry>();

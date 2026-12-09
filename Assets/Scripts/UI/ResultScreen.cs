@@ -3,7 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Layar akhir run (menang, kalah, atau ekstraksi) dengan ringkasan waktu, ronde atau wave, gate, skor Aura,
+// Layar akhir run (menang atau kalah) dengan ringkasan waktu, ronde atau wave, gate, skor Aura,
 // rekor lokal, dan stat akhir. Menggantikan layar hasil OnGUI di RunStatusPanel.
 public class ResultScreen : UIScreen
 {
@@ -13,8 +13,9 @@ public class ResultScreen : UIScreen
     private TextMeshProUGUI roundValue;
     private TextMeshProUGUI roundCaption;
     private TextMeshProUGUI gateValue;
+    private TextMeshProUGUI bossValue;
+    private GameObject bossTile;
     private TextMeshProUGUI scoreValue;
-    private TextMeshProUGUI lostValue;
     private TextMeshProUGUI recordValue;
     private TextMeshProUGUI coinValue;
     private TextMeshProUGUI coinCaption;
@@ -60,15 +61,16 @@ public class ResultScreen : UIScreen
         timeValue = SummaryTile(stats, "Waktu", out _);
         roundValue = SummaryTile(stats, "Ronde", out roundCaption);
         gateValue = SummaryTile(stats, "Gate", out _);
+        bossValue = SummaryTile(stats, "Boss dikalahkan", out TextMeshProUGUI bossCaption);
+        bossTile = bossCaption.transform.parent.gameObject;
 
-        // Skor Aura: aman, hilang (MC mati), dan rekor mode ini.
+        // Skor Aura (diamankan otomatis saat run berakhir), rekor, dan Koin.
         RectTransform scores = UIKit.CreateRect("Scores", panel.transform);
         HorizontalLayoutGroup scoresLayout = UIKit.AddHorizontal(scores.gameObject, 14f);
         scoresLayout.childForceExpandWidth = true;
         UIKit.Layout(scores, 96f);
 
-        scoreValue = SummaryTile(scores, "Skor aman", out _);
-        lostValue = SummaryTile(scores, "Skor hilang", out _);
+        scoreValue = SummaryTile(scores, "Skor", out _);
         recordValue = SummaryTile(scores, "Rekor", out recordCaption);
         coinValue = SummaryTile(scores, "Koin", out coinCaption);
 
@@ -129,6 +131,11 @@ public class ResultScreen : UIScreen
 
         label = UIKit.CreateText("Caption", tile.transform, caption, 18f, UIKit.TextMuted, TextAlignmentOptions.Center, true);
         UIKit.Stretch(label.rectTransform, 8f, 8f, 60f, 10f);
+        // Keterangan panjang (rekor, total Koin) mengecil sendiri, tidak terbungkus ke angka di atasnya.
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 11f;
+        label.fontSizeMax = 18f;
 
         return value;
     }
@@ -140,9 +147,8 @@ public class ResultScreen : UIScreen
         AuraScore aura = AuraScore.Current;
 
         bool victory = ending == RunState.Victory;
-        bool extracted = ending == RunState.Extracted;
-        Color tone = victory || extracted ? UIKit.Accent : UIKit.TradeOff;
-        title.text = victory ? "MENANG!" : extracted ? "EKSTRAKSI!" : "KALAH";
+        Color tone = victory ? UIKit.Accent : UIKit.TradeOff;
+        title.text = victory ? "MENANG!" : "KALAH";
         title.color = tone;
         glow.color = new Color(tone.r, tone.g, tone.b, 0.18f);
 
@@ -150,13 +156,16 @@ public class ResultScreen : UIScreen
         {
             int cleared = aura != null ? aura.WavesCleared : victory ? run.TotalRounds : Mathf.Max(0, run.CurrentRound - 1);
 
+            bossTile.SetActive(run.IsEndless);
+            bossValue.text = run.BossesDefeated.ToString();
+
             if (run.IsEndless)
             {
-                subtitle.text = extracted
-                    ? "Keluar dengan selamat setelah wave " + cleared + "."
-                    : "MC tumbang di wave " + run.CurrentRound + ".";
-                roundCaption.text = "Wave dibersihkan";
-                roundValue.text = cleared.ToString();
+                subtitle.text = victory
+                    ? "Final boss floor " + run.TotalRounds + " dikalahkan."
+                    : "MC tumbang di floor " + run.CurrentRound + " dari " + run.TotalRounds + ". Skor tetap diamankan.";
+                roundCaption.text = "Floor bersih";
+                roundValue.text = cleared + " / " + run.TotalRounds;
             }
             else
             {
@@ -177,15 +186,13 @@ public class ResultScreen : UIScreen
         if (hasScore)
         {
             scoreValue.text = aura.Final.ToString("N0");
-            lostValue.text = aura.Lost > 0 ? "-" + aura.Lost.ToString("N0") : "0";
-            lostValue.color = aura.Lost > 0 ? UIKit.TradeOff : UIKit.Text;
             recordValue.text = aura.BestScore.ToString("N0");
             coinValue.text = "+" + aura.CoinsEarned.ToString("N0");
             coinValue.color = aura.CoinsEarned > 0 ? UIKit.Accent : UIKit.Text;
             coinCaption.text = "Koin (total " + CurrencyWallet.Balance.ToString("N0") + ")";
-            recordCaption.text = "Rekor " + aura.RecordLabel() + ", wave " + aura.BestWave;
-            recordBadgeLabel.text = aura.IsNewRecord && aura.IsNewWaveRecord ? "Rekor baru! Skor dan wave"
-                : aura.IsNewRecord ? "Rekor baru!" : "Rekor wave baru!";
+            recordCaption.text = "Rekor · floor " + aura.BestWave + " · menang " + aura.RunsWon + "x";
+            recordBadgeLabel.text = aura.IsNewRecord && aura.IsNewWaveRecord ? "Rekor baru! Skor dan floor"
+                : aura.IsNewRecord ? "Rekor baru!" : "Rekor floor baru!";
         }
 
         gateValue.text = stats != null ? stats.SelectedGates.Count.ToString() : "-";

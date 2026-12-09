@@ -44,8 +44,6 @@ public class PlayerPerformanceTracker : MonoBehaviour
             runManager.RoundCleared += HandleRoundCleared;
             runManager.RunLost += HandleRunLost;
             runManager.RunWon += HandleRunWon;
-            // Ekstraksi Endless dianggap menang untuk DDA (death streak di-reset).
-            runManager.RunExtracted += HandleRunWon;
             runManager.StateChanged += HandleStateChanged;
         }
 
@@ -70,7 +68,6 @@ public class PlayerPerformanceTracker : MonoBehaviour
             runManager.RoundCleared -= HandleRoundCleared;
             runManager.RunLost -= HandleRunLost;
             runManager.RunWon -= HandleRunWon;
-            runManager.RunExtracted -= HandleRunWon;
             runManager.StateChanged -= HandleStateChanged;
         }
 
@@ -116,6 +113,7 @@ public class PlayerPerformanceTracker : MonoBehaviour
             round = round,
             objective = runManager != null ? runManager.CurrentObjective : ObjectiveType.Exterminate,
             mode = runManager != null ? runManager.Mode : GameMode.Arena,
+            floorType = runManager != null ? runManager.CurrentFloorType : FloorType.Normal,
             maxHealth = playerHealth != null ? playerHealth.MaxHealth : 0f,
             hpStartRatio = HealthRatio()
         };

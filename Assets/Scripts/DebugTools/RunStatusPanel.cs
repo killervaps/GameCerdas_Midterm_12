@@ -65,7 +65,7 @@ public class RunStatusPanel : MonoBehaviour
 
     private void HandleStateChanged(RunState state)
     {
-        resultText = state == RunState.Victory || state == RunState.Defeat || state == RunState.Extracted
+        resultText = state == RunState.Victory || state == RunState.Defeat
             ? BuildResult(state)
             : string.Empty;
 
@@ -92,7 +92,7 @@ public class RunStatusPanel : MonoBehaviour
                 break;
 
             case RunState.RoundCleared:
-                builder.Append("Ronde bersih, kembali ke Safezone...\n");
+                builder.Append("Floor bersih, masuk portal untuk lanjut\n");
                 break;
         }
 
@@ -113,8 +113,6 @@ public class RunStatusPanel : MonoBehaviour
 
         if (state == RunState.Victory)
             builder.Append("<size=28><b><color=#66ff66>MENANG</color></b></size>\n");
-        else if (state == RunState.Extracted)
-            builder.Append("<size=28><b><color=#66ff66>EKSTRAKSI</color></b></size>\n");
         else
             builder.Append("<size=28><b><color=#ff6666>KALAH</color></b></size>\n");
 
