@@ -141,6 +141,12 @@ public class HintToast : UIScreen
         // Dicek tiap frame karena resolusi bisa berubah (mis. ukuran Game view diubah saat Play).
         FitWidth();
 
+        // Health bar boss memakai area di bawah strip waktu, jadi toast turun ke bawahnya.
+        float top = BossHealthBar.TopReserve > 0f ? BossHealthBar.TopReserve + 14f : 96f;
+
+        if (!Mathf.Approximately(panelRect.anchoredPosition.y, -top))
+            panelRect.anchoredPosition = new Vector2(panelRect.anchoredPosition.x, -top);
+
         // Waktu berhenti saat jeda supaya petunjuk tidak hilang tanpa terbaca.
         if (ui != null && ui.IsPaused)
             return;

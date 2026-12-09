@@ -36,6 +36,15 @@ public class EnemyRoleBadge : MonoBehaviour
         badge.color = RoleColors.Get(controller.Role);
     }
 
+    // Boss tidak memakai huruf role: namanya ada di health bar boss.
+    public void Hide()
+    {
+        enabled = false;
+
+        if (badge != null)
+            badge.gameObject.SetActive(false);
+    }
+
     private void LateUpdate()
     {
         bool show = !AIDebugSettings.ShowLabels && controller.enabled && !controller.Health.IsDead;

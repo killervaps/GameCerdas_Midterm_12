@@ -75,12 +75,14 @@ public class EnemyHealthBars : UIScreen
             bar.seen = false;
 
         IReadOnlyList<EnemyHealth> active = EnemyHealth.Active;
+        // Boss memakai health bar besar di atas layar (BossHealthBar), bukan bar kecil di atas kepala.
+        EnemyHealth bossHealth = BossController.Current != null ? BossController.Current.Health : null;
 
         for (int i = 0; i < active.Count; i++)
         {
             EnemyHealth health = active[i];
 
-            if (health == null)
+            if (health == null || health == bossHealth)
                 continue;
 
             if (!bars.TryGetValue(health, out Bar bar))

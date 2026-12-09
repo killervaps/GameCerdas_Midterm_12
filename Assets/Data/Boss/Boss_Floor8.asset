@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a03f9bcbbb539aa44b5046d3dfd737a9, type: 3}
+  m_Name: Boss_Floor8
+  m_EditorClassIdentifier: Assembly-CSharp::BossData
+  displayName: Multiplex
+  title: Sang Pengali
+  isFinal: 0
+  baseRole: 2
+  scale: 1.5
+  healthMultiplier: 6.4
+  damageMultiplier: 1.6
+  phaseThresholds:
+  - 0.5
+  auraRarity: 4
+  auraRadius: 1.7
+  addsRoles: 000000000100000003000000i

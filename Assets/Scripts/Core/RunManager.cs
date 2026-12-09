@@ -783,6 +783,7 @@ public class RunManager : MonoBehaviour
         currentWave.StatMultiplier = statMultiplier;
         currentWave.IsBossWave = IsBossWave;
         currentWave.FloorType = CurrentFloorType;
+        currentWave.Boss = IsEndless ? Structure.BossOf(CurrentRound) : null;
         currentWave.BossStatMultiplier = IsBossWave ? endlessWaves.bossStatMultiplier : 1f;
 
         string budgetText = CurrentBudget > 0 ? ", budget " + spent + "/" + CurrentBudget : ", biaya " + spent;

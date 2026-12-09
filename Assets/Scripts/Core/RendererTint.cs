@@ -28,8 +28,27 @@ public class RendererTint : MonoBehaviour
         Apply();
     }
 
+    // Melepas tint sepenuhnya: renderer kembali memakai warna material aslinya (dipakai boss).
+    public void Clear()
+    {
+        color = Color.white;
+        enabled = false;
+
+        if (renderers == null)
+            renderers = GetComponentsInChildren<Renderer>(true);
+
+        foreach (Renderer target in renderers)
+        {
+            if (target != null)
+                target.SetPropertyBlock(null);
+        }
+    }
+
     private void Apply()
     {
+        if (!enabled)
+            return;
+
         if (renderers == null)
             return;
 
